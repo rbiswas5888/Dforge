@@ -12,6 +12,7 @@ import { handleLlmGateway, publicProviderStatus } from './src/ai/server/llm_gate
 import { createAiConnect } from './src/ai/server/setup.js';
 import { createDesignFilesApi } from './src/engine/server/design_files.js';
 import { handleSnapshotRequest } from './src/engine/importer/snapshot_proxy.js';
+import { handleRenderRequest } from './src/engine/importer/snapshot_render.js';
 import { createLocalMcp } from './src/mcp/agent/local.js';
 import { createAgentPlatform } from './src/mcp/agent/platform.js';
 import { createReviewApi } from './src/mcp/agent/review_api.js';
@@ -202,6 +203,8 @@ const server = http.createServer(async (req, res) => {
   }
 
   // Snapshot from URL: fetches a page's HTML for the browser to turn into layers.
+  // Snapshot a website in a real browser (src/engine/importer/snapshot_render.js).
+  if (req.url.startsWith('/api/snapshot/render') && await handleRenderRequest(req, res)) return;
   if (req.url === '/api/snapshot' || req.url.startsWith('/api/snapshot?') || req.url.startsWith('/api/snapshot/asset?') || req.url.startsWith('/api/snapshot/data?')) {
     return handleSnapshotRequest(req, res);
   }

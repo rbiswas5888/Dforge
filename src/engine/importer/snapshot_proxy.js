@@ -42,7 +42,7 @@ export function isPrivateAddress(ip) {
 
 export const isLoopbackAddress = ip => /^(127\.|::1$|::ffff:127\.)/.test(String(ip || ''));
 
-function guardedLookup(allowLoopback) {
+export function guardedLookup(allowLoopback) {
   return (hostname, options, callback) => {
     dns.lookup(hostname, { ...options, all: true }, (err, addresses) => {
       if (err) return callback(err);

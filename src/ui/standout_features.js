@@ -10,7 +10,7 @@
  *
  * Each canvas change is one undoable step.
  */
-import { extractSvgMarkup, isMeaningfulHtml, svgToLayers, htmlToLayers } from '../engine/html_snapshot.js';
+import { extractSvgMarkup, isMeaningfulHtml, svgToLayers, htmlToLayers, boxesToLayers } from '../engine/html_snapshot.js';
 import { buildRemixVariants, REMIX_KINDS } from '../engine/remix.js';
 import { LAYER_FILTERS, activeFilters, clampFilterValue } from '../engine/layer_filters.js';
 import { InspectCodeGenerator } from '../engine/inspect_generator.js';
@@ -97,9 +97,32 @@ export async function importSvgText(app, svg, name = 'Pasted SVG') {
   return ids;
 }
 
+/**
+ * Web fonts the page used, from Google Fonts when this computer does not have
+ * them, so text measures and wraps as it did on the page. Never fails.
+ */
+async function loadPageFonts(app, fonts = [], faces = []) {
+  const loader = app.fontLoader;
+  if (!loader?.loadFromGoogle || !fonts.length) return 0;
+  // The page's own font files (sent by the snapshot server), for this session.
+  const fromPage = new Set();
+  await Promise.all(faces.map(f => loader.addFace(f.family, `url(${f.url})`, { weight: String(f.weight), style: f.style || 'normal' })
+    .then(() => fromPage.add(f.family.toLowerCase()), () => null)));
+  fonts = fonts.filter(f => !fromPage.has(String(f.family).toLowerCase()));
+  if (!fonts.length) return fromPage.size;
+  const generic = /^(system-ui|-apple-system|blinkmacsystemfont|sans-serif|serif|monospace|ui-[a-z-]+|inherit|initial|arial|helvetica|helvetica neue|times new roman|georgia|segoe ui|verdana|tahoma|courier new)$/i;
+  const wanted = fonts.filter(f => f.family && !generic.test(f.family) && !app.fontManager?.isFontAvailable?.(f.family)).slice(0, 8);
+  const results = await Promise.all(wanted.map(f => Promise.race([
+    loader.loadFromGoogle(f.family, f.weights.map(Number).filter(Boolean)).then(() => true, () => false),
+    new Promise(r => setTimeout(() => r(false), 6000))
+  ])));
+  return results.filter(Boolean).length;
+}
+
 export async function importHtmlText(app, html, { name, baseUrl, width, label = 'Paste HTML' } = {}) {
   app.showToast('Converting HTML to layers…', 'info', 1500);
   const out = await htmlToLayers(html, { at: freeSpot(app), name, baseUrl, width, keepWidth: !!baseUrl });
+  await loadPageFonts(app, out.fonts);
   if (out.nodes.length <= 1) {
     app.showToast('Nothing visible to convert in that HTML', 'warning', 2600);
     return [];
@@ -119,7 +142,29 @@ export async function snapshotFromUrl(app, url = null) {
     if (target && target !== 'https://') app.showToast('Enter a full http(s) URL', 'warning');
     return [];
   }
-  app.showToast(`Fetching ${target}…`, 'info', 2000);
+  app.showToast(`Opening ${target.trim()} in a browser…`, 'info', 4000);
+  // A real browser on the server runs the page's scripts and reads every box it draws.
+  try {
+    const res = await fetch(`/api/snapshot/render?url=${encodeURIComponent(target.trim())}&width=1440`, { credentials: 'same-origin' });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok && data.success) {
+      let name = target.trim();
+      try { name = new URL(data.finalUrl).hostname; } catch { /* keep the URL */ }
+      await loadPageFonts(app, data.fonts, data.fontFaces);
+      const out = boxesToLayers(data, { at: freeSpot(app), name });
+      if (out.nodes.length <= 1) { app.showToast('Nothing visible to convert on that page', 'warning', 2600); return []; }
+      const ids = insertLayerTree(app, out.nodes, out.rootIds, 'Snapshot');
+      focusOn(app, ids);
+      app.showToast(`Snapshot: ${out.nodes.length} editable layers${out.warnings.length ? ` — ${out.warnings[0]}` : ''}`, out.warnings.length ? 'warning' : 'success', 3600);
+      return ids;
+    }
+    // 501: no browser on this server, so use the HTML-only snapshot below.
+    if (res.status !== 501 && res.status !== 404) throw new Error(data.message || `Snapshot failed (${res.status})`);
+  } catch (err) {
+    app.showToast(`Snapshot failed: ${err.message}`, 'error', 4500);
+    return [];
+  }
+  app.showToast(`Fetching ${target}… (page scripts will not run; install Playwright on the server for a full replica)`, 'info', 3000);
   try {
     const res = await fetch(`/api/snapshot?url=${encodeURIComponent(target.trim())}`, { credentials: 'same-origin' });
     const data = await res.json().catch(() => ({}));

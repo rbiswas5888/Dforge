@@ -406,21 +406,26 @@ export class CanvasRenderer {
             ctx.fillStyle = grad;
             ctx.fill();
           } else if (fill.type === 'radial-gradient') {
-            const cx = bounds.x + bounds.width / 2;
-            const cy = bounds.y + bounds.height / 2;
-            const r = Math.max(bounds.width, bounds.height) / 2;
-            const grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, Math.max(1, r));
+            // Optional center and radius ({x, y} fractions of the layer box) draw an ellipse.
+            const cx = bounds.x + (fill.center?.x ?? 0.5) * bounds.width;
+            const cy = bounds.y + (fill.center?.y ?? 0.5) * bounds.height;
             const stops = fill.stops || [{ offset: 0, color: fill.color || '#3b82f6' }, { offset: 1, color: '#8b5cf6' }];
-            for (const s of stops) {
-              grad.addColorStop(s.offset, s.color);
+            const rx = fill.radius ? fill.radius.x * bounds.width : Math.max(bounds.width, bounds.height) / 2;
+            const ry = fill.radius ? fill.radius.y * bounds.height : rx;
+            if (rx > 0 && ry > 0) {
+              ctx.translate(cx, cy);
+              ctx.scale(rx, ry);
+              const grad = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+              for (const s of stops) grad.addColorStop(Math.max(0, Math.min(1, s.offset)), s.color);
+              ctx.fillStyle = grad;
+              ctx.fill();
             }
-            ctx.fillStyle = grad;
-            ctx.fill();
           } else if (fill.type === 'angular-gradient' || fill.type === 'conic-gradient') {
-            const cx = bounds.x + bounds.width / 2;
-            const cy = bounds.y + bounds.height / 2;
+            const cx = bounds.x + (fill.center?.x ?? 0.5) * bounds.width;
+            const cy = bounds.y + (fill.center?.y ?? 0.5) * bounds.height;
             if (typeof ctx.createConicGradient === 'function') {
-              const grad = ctx.createConicGradient(0, cx, cy);
+              // angle: CSS "from" degrees, 0 pointing up (the canvas starts at 3 o'clock, kept when angle is unset).
+              const grad = ctx.createConicGradient(Number.isFinite(fill.angle) ? (fill.angle - 90) * Math.PI / 180 : 0, cx, cy);
               const stops = fill.stops || [{ offset: 0, color: fill.color || '#3b82f6' }, { offset: 1, color: '#8b5cf6' }];
               for (const s of stops) {
                 grad.addColorStop(s.offset, s.color);
