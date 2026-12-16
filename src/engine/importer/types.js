@@ -44,9 +44,9 @@ export const SOURCE_CAPABILITY_REGISTRY = {
   },
   figma: {
     name: 'Figma',
-    extensions: ['.figma.json'],
+    extensions: ['.fig', '.figma.json'],
     mimeType: 'application/json',
-    feasibility: 'Figma REST/API JSON interchange',
+    feasibility: 'Native .fig files (best effort) and Figma REST/API JSON interchange',
     capabilities: {
       pages: 'full',
       artboards: 'full',
@@ -64,31 +64,33 @@ export const SOURCE_CAPABILITY_REGISTRY = {
       blurs: 'full'
     },
     limitations: [
-      'Binary .fig, .jam, .deck, .buzz, .site, and .make files require an interchange export or official API',
+      '.fig files: per-character text styles, instance overrides, blend modes, blurs and image crop modes are not kept',
+      'Binary .jam, .deck, .buzz, .site, and .make files require an interchange export or official API',
       'Complex smart-animate transitions approximated with cubic-bezier curves'
     ]
   },
   xd: {
     name: 'Adobe XD',
-    extensions: ['.xd.json'],
+    extensions: ['.xd'],
     mimeType: 'application/vnd.adobe.xd',
-    feasibility: 'Interchange JSON required; native .xd decoding unavailable',
+    feasibility: 'Experimental: basic layers from local .xd files',
     capabilities: {
-      pages: 'full',
+      pages: 'partial',
       artboards: 'full',
       hierarchy: 'full',
       shapes: 'full',
-      vectors: 'full',
-      text: 'full',
-      images: 'full',
-      repeatGrid: 'partial',
-      prototyping: 'partial',
-      sharedAssets: 'full'
+      vectors: 'partial',
+      text: 'partial',
+      images: 'none',
+      repeatGrid: 'none',
+      prototyping: 'none',
+      sharedAssets: 'none'
     },
     limitations: [
-      'Binary .xd files are recognized but require an interchange export',
-      'Repeat grid instances expanded into grouped flex stacks',
-      'Voice triggers flagged as unsupported'
+      'Reads artboards, groups, rectangles, ellipses, lines, paths, text, solid and gradient fills and strokes',
+      'Images, effects, polygons and prototype links are not imported; symbols and repeat grids become groups',
+      'Cloud documents must be saved locally from XD first',
+      'Adobe does not document the format; checked against seven UI kits saved by XD'
     ]
   },
   figjam: {
@@ -324,6 +326,7 @@ export function createCIRNode(type, overrides = {}) {
       color: overrides.text.color || '#f8fafc',
       ...(overrides.text || {})
     } : null,
+    vectorViewBox: overrides.vectorViewBox || null,
     vectorData: overrides.vectorData || null, // For custom path topology, anchor points, SVG path strings
     componentRef: overrides.componentRef || null,
     interactions: overrides.interactions || [],

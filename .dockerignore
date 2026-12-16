@@ -1,0 +1,17 @@
+# Keep secrets, local data and build output out of the image.
+.env
+.env.*
+!.env.example
+.collab-data/
+node_modules/
+dist/
+.git/
+.github/
+.vscode/
+.claude/
+LLM/
+*.log
+.DS_Store
+tests/
+test-results/
+playwright-report/

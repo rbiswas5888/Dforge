@@ -4,6 +4,7 @@
  */
 
 import { LayoutTransformer } from './layout.js';
+import { SUPPORTED_TRIGGERS, isInteractionCompilable, compileInteractionHandler } from './interactions.js';
 
 export class JsxGenerator {
   constructor(options = {}) {
@@ -17,11 +18,19 @@ export class JsxGenerator {
    */
   generateComponent(node, page, subComponents = []) {
     const compName = this.toPascalCase(node.name || 'Component');
-    const hasInteractions = this.hasInteractiveElements(node, page);
+
+    // Tracks which useInteraction() context functions actually end up called
+    // by this component's compiled handlers, so the destructure below (and
+    // the import that backs it) only ever names what tsc's noUnusedLocals
+    // will see as used.
+    this._usedInteractionFns = new Set();
+
+    const { jsx, cssRules } = this.renderNodeTree(node, page, 0);
+    const usedFns = [...this._usedInteractionFns];
 
     const imports = ["import React from 'react';"];
-    if (hasInteractions) {
-      imports[0] = "import React, { useState } from 'react';";
+    if (usedFns.length > 0) {
+      imports.push("import { useInteraction } from '../lib/interactions';");
     }
 
     if (this.target === 'react-cssmodules') {
@@ -32,8 +41,6 @@ export class JsxGenerator {
     for (const sub of subComponents) {
       imports.push(`import { ${sub} } from './${sub}';`);
     }
-
-    const { jsx, cssRules } = this.renderNodeTree(node, page, 0);
 
     const propsInterface = this.typescript ? `
 export interface ${compName}Props {
@@ -48,7 +55,7 @@ export interface ${compName}Props {
     const code = `${imports.join('\n')}
 ${propsInterface}
 export const ${compName}: React.FC${this.typescript ? `<${compName}Props>` : ''} = ${propsSignature} => {
-${hasInteractions ? '  const [isActive, setIsActive] = useState(false);\n' : ''}  return (
+${usedFns.length > 0 ? `  const { ${usedFns.join(', ')} } = useInteraction();\n` : ''}  return (
 ${jsx}
   );
 };
@@ -74,10 +81,25 @@ export default ${compName};
     const accessibility = node.accessibilityLabel ? ` aria-label="${node.accessibilityLabel}"` : '';
     const nodeIdAttr = node.id ? ` data-node-id="${node.id}"` : '';
 
-    // Handle interactive click triggers
+    // Compile interactions into real event handlers wherever the trigger and
+    // action are supported; anything else is left dropped here but is always
+    // surfaced by CompilerDiagnostics as an unsupported feature (never both
+    // silently dropped and reported as a clean compile).
     let interactionProps = '';
     if (node.interactions && node.interactions.length > 0) {
-      interactionProps = ` onClick={() => { /* Interaction: ${node.interactions[0].action} */ }}`;
+      const byEvent = new Map();
+      for (const inter of node.interactions) {
+        const eventProp = SUPPORTED_TRIGGERS[inter.trigger || 'click'] || 'onClick';
+        if (byEvent.has(eventProp)) continue; // first interaction per event wins
+        byEvent.set(eventProp, isInteractionCompilable(inter)
+          ? compileInteractionHandler(inter)
+          : `() => { /* Interaction: ${inter.action} */ }`);
+      }
+      for (const [eventProp, handler] of byEvent) {
+        interactionProps += ` ${eventProp}={${handler}}`;
+        const fnMatch = handler.match(/^\(\) => (\w+)\(/);
+        if (fnMatch) this._usedInteractionFns.add(fnMatch[1]);
+      }
     }
 
     if (node.type === 'text') {

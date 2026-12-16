@@ -6,6 +6,8 @@
  * - Kinematic Gesture Tracking & Inertial Scrolling Physics
  */
 
+import { evaluateExpression as evaluatePrototypeExpression } from '../engine/prototype/expressions.js';
+
 /**
  * Analytical Spring Physics Engine
  * Solves m*x'' + c*x' + k*x = 0 analytically with velocity inheritance
@@ -316,16 +318,9 @@ export class PrototypingHFSM {
    */
   evaluatePredicate(expression) {
     if (!expression || expression.trim() === '' || expression === 'true') return true;
-    try {
-      // Safe sandboxed parser for arithmetic/comparison expressions
-      const context = { ...this.globalVariables };
-      const keys = Object.keys(context);
-      const values = Object.values(context);
-      const fn = new Function(...keys, `return Boolean(${expression});`);
-      return Boolean(fn(...values));
-    } catch {
-      return false;
-    }
+    // Delegates to the AST-based sandbox in prototype/expressions.js, which
+    // never uses new Function/eval and so cannot reach JS globals.
+    return Boolean(evaluatePrototypeExpression(expression, { ...this.globalVariables }));
   }
 
   /**

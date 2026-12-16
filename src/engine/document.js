@@ -67,6 +67,7 @@ export function createNode(type, overrides = {}) {
     name,
     parentId: overrides.parentId || null,
     childIds: overrides.childIds || [],
+    children: overrides.children || [],
     visible: overrides.visible !== undefined ? overrides.visible : true,
     locked: overrides.locked !== undefined ? overrides.locked : false,
     opacity: overrides.opacity !== undefined ? overrides.opacity : 1,
@@ -716,9 +717,128 @@ export function createInitialDocument(name = 'Fintech Experience Platform') {
     page.nodes[n.id] = n;
   }
   page.rootIds.push(mobileFrame.id);
+  page.children = page.rootIds.map(id => page.nodes[id]).filter(Boolean);
 
   doc.pages.push(page);
   return doc;
+}
+
+/**
+ * A new design file laid out the way Figma teams usually start one:
+ *   Cover       a 1920×1080 cover frame, used as the file's thumbnail
+ *   Desktop / Tablet / Mobile   one empty starter frame each
+ *   Components  where main components live
+ *   Archive     old explorations, kept out of the way
+ */
+export const DESIGN_FILE_PAGES = [
+  { key: 'cover', name: 'Cover', route: '/cover' },
+  { key: 'desktop', name: 'Desktop', route: '/', frame: { name: 'Desktop – 1440', width: 1440, height: 1024 } },
+  { key: 'tablet', name: 'Tablet', route: '/tablet', frame: { name: 'Tablet – 768', width: 768, height: 1024 } },
+  { key: 'mobile', name: 'Mobile', route: '/mobile', frame: { name: 'Mobile – 375', width: 375, height: 812 } },
+  { key: 'components', name: 'Components', route: '/components' },
+  { key: 'archive', name: 'Archive', route: '/archive' }
+];
+
+function addNodes(page, nodes) {
+  for (const n of nodes) {
+    page.nodes[n.id] = n;
+    if (n.parentId) page.nodes[n.parentId]?.childIds.push(n.id);
+    else page.rootIds.push(n.id);
+  }
+  page.children = page.rootIds.map(id => page.nodes[id]).filter(Boolean);
+}
+
+function noteText(parentId, name, content, transform, extra = {}) {
+  return createNode('text', {
+    parentId,
+    name,
+    transform,
+    style: { fills: [] },
+    text: { content, fontSize: 16, fontWeight: '400', color: '#94a3b8', textAlign: 'left', lineHeight: 1.5, fontFamily: 'Inter, sans-serif', ...extra }
+  });
+}
+
+export function createDesignFileDocument(name = 'Untitled design') {
+  const now = new Date().toISOString();
+  const doc = {
+    schemaVersion: SCHEMA_VERSION,
+    id: generateId('proj'),
+    name,
+    createdAt: now,
+    updatedAt: now,
+    appVersion: '1.0.0',
+    exportProfile: { framework: 'react-vite-cssmodules', typescript: true },
+    pages: [],
+    components: [],
+    comments: [],
+    tokens: createDefaultTokens(),
+    assets: []
+  };
+
+  for (const spec of DESIGN_FILE_PAGES) {
+    const page = createPage(spec.name, spec.route);
+    page.templateRole = spec.key;
+    page.seo.title = `${spec.name} | ${name}`;
+
+    if (spec.key === 'cover') {
+      const cover = createNode('frame', {
+        name: 'Cover',
+        transform: { x: 0, y: 0, width: 1920, height: 1080 },
+        style: { fills: [{ type: 'linear-gradient', angle: 135, stops: [{ offset: 0, color: '#1e1b4b' }, { offset: 1, color: '#4f46e5' }], color: '#312e81', opacity: 1 }], cornerRadius: 0 },
+        clipContent: true
+      });
+      cover.isCover = true;
+      const status = createNode('frame', {
+        parentId: cover.id,
+        name: 'Status',
+        transform: { x: 120, y: 120, width: 180, height: 48 },
+        style: { fills: [{ type: 'solid', color: '#facc15', opacity: 1 }], cornerRadius: 24 }
+      });
+      addNodes(page, [
+        cover,
+        status,
+        createNode('text', { parentId: status.id, name: 'Status label', transform: { x: 0, y: 12, width: 180, height: 24 }, style: { fills: [] }, text: { content: 'In progress', fontSize: 20, fontWeight: '600', color: '#1c1917', textAlign: 'center', fontFamily: 'Inter, sans-serif' } }),
+        createNode('text', { parentId: cover.id, name: 'Title', transform: { x: 120, y: 420, width: 1600, height: 150 }, style: { fills: [] }, text: { content: name, fontSize: 128, fontWeight: '700', color: '#ffffff', textAlign: 'left', fontFamily: 'Inter, sans-serif', lineHeight: 1.1 } }),
+        createNode('text', { parentId: cover.id, name: 'Description', transform: { x: 120, y: 600, width: 1400, height: 60 }, style: { fills: [] }, text: { content: 'Add a short description of this file', fontSize: 40, fontWeight: '400', color: '#c7d2fe', textAlign: 'left', fontFamily: 'Inter, sans-serif' } }),
+        createNode('text', { parentId: cover.id, name: 'Date', transform: { x: 120, y: 940, width: 800, height: 40 }, style: { fills: [] }, text: { content: new Date().toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' }), fontSize: 28, fontWeight: '500', color: '#a5b4fc', textAlign: 'left', fontFamily: 'Inter, sans-serif' } })
+      ]);
+      doc.coverFrameId = cover.id;
+    } else if (spec.frame) {
+      addNodes(page, [createNode('frame', {
+        name: spec.frame.name,
+        transform: { x: 0, y: 0, width: spec.frame.width, height: spec.frame.height },
+        style: { fills: [{ type: 'solid', color: '#ffffff', opacity: 1 }], cornerRadius: 0 },
+        clipContent: true
+      })]);
+    } else {
+      const isComponents = spec.key === 'components';
+      const section = createNode('section', {
+        name: isComponents ? 'Components' : 'Archive',
+        transform: { x: 0, y: 0, width: 1200, height: 800 },
+        style: { fills: [{ type: 'solid', color: isComponents ? '#1e1b4b' : '#1c1917', opacity: 0.35 }], strokes: [], cornerRadius: 8 }
+      });
+      addNodes(page, [
+        section,
+        noteText(section.id, 'Heading', isComponents ? 'Components' : 'Archive', { x: 40, y: 40, width: 800, height: 48 }, { fontSize: 36, fontWeight: '700', color: '#e2e8f0' }),
+        noteText(section.id, 'Note', isComponents
+          ? 'Build main components here (select a layer, then Create component, ⌥⌘K).\nCopies placed on the Desktop, Tablet and Mobile pages stay linked to them.'
+          : 'Move old explorations and retired screens here.\nNothing on this page is part of the current design.', { x: 40, y: 104, width: 1000, height: 60 })
+      ]);
+    }
+    doc.pages.push(page);
+  }
+  doc.activePageId = doc.pages[1].id;
+  return doc;
+}
+
+/** The cover frame used as the file's thumbnail, or the first frame of the first page. */
+export function findCoverFrame(doc) {
+  for (const page of doc?.pages || []) {
+    if (doc.coverFrameId && page.nodes?.[doc.coverFrameId]) return { page, node: page.nodes[doc.coverFrameId] };
+  }
+  const page = (doc?.pages || []).find(p => p.templateRole === 'cover') || doc?.pages?.[0];
+  const node = (page?.rootIds || []).map(id => page.nodes[id]).find(n => n?.type === 'frame');
+  return node ? { page, node } : null;
 }
 
 /**
@@ -766,28 +886,71 @@ export function renamePageInDoc(doc, pageId, newName) {
 /**
  * Interactive Comments System Helpers
  */
+/** Turns an old single-text comment into a thread with one message. */
+export function normalizeComment(c) {
+  if (!c) return c;
+  if (!Array.isArray(c.messages)) {
+    c.messages = [{ id: generateId('msg'), author: c.author || 'Designer', text: c.text || '', createdAt: c.createdAt || new Date().toISOString() }];
+  }
+  if (c.resolved === undefined) c.resolved = false;
+  return c;
+}
+
 export function addCommentToDoc(doc, comment) {
   if (!doc.comments) doc.comments = [];
+  const now = new Date().toISOString();
+  const author = comment.author || 'Product Designer';
+  const text = comment.text || 'Review note';
   const commentObj = {
     id: generateId('comment'),
-    x: comment.x || 100,
-    y: comment.y || 100,
+    x: comment.x ?? 100,
+    y: comment.y ?? 100,
     pageId: comment.pageId || doc.pages[0]?.id,
-    author: comment.author || 'Product Designer',
-    text: comment.text || 'Review note',
-    createdAt: new Date().toISOString(),
-    resolved: false
+    nodeId: comment.nodeId || null,
+    author,
+    text,
+    createdAt: now,
+    resolved: false,
+    messages: [{ id: generateId('msg'), author, text, createdAt: now }]
   };
   doc.comments.push(commentObj);
   return commentObj;
 }
 
-export function resolveCommentInDoc(doc, commentId) {
+/** Adds a reply to a thread. Replying to a resolved thread reopens it. */
+export function replyToCommentInDoc(doc, commentId, { author = 'Product Designer', text } = {}) {
+  const c = normalizeComment((doc.comments || []).find(item => item.id === commentId));
+  const body = String(text || '').trim();
+  if (!c || !body) return null;
+  const message = { id: generateId('msg'), author, text: body, createdAt: new Date().toISOString() };
+  c.messages.push(message);
+  c.resolved = false;
+  c.updatedAt = message.createdAt;
+  return message;
+}
+
+/** Toggles resolved (pass `resolved` to set it). */
+export function resolveCommentInDoc(doc, commentId, resolved) {
   if (!doc.comments) return false;
   const c = doc.comments.find(item => item.id === commentId);
-  if (c) {
-    c.resolved = !c.resolved;
-    return true;
-  }
-  return false;
+  if (!c) return false;
+  c.resolved = typeof resolved === 'boolean' ? resolved : !c.resolved;
+  c.resolvedAt = c.resolved ? new Date().toISOString() : null;
+  return true;
+}
+
+export function deleteCommentFromDoc(doc, commentId) {
+  const index = (doc.comments || []).findIndex(item => item.id === commentId);
+  if (index < 0) return false;
+  doc.comments.splice(index, 1);
+  return true;
+}
+
+export function deleteCommentMessage(doc, commentId, messageId) {
+  const c = normalizeComment((doc.comments || []).find(item => item.id === commentId));
+  if (!c) return false;
+  const i = c.messages.findIndex(m => m.id === messageId);
+  if (i <= 0) return false; // the first message is the thread itself
+  c.messages.splice(i, 1);
+  return true;
 }

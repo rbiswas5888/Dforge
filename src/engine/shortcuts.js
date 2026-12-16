@@ -5,12 +5,58 @@
 
 export const isMac = typeof navigator !== 'undefined' && /Mac|iPod|iPhone|iPad/.test(navigator.platform);
 
+/** Modifiers a shortcut's display string declares, e.g. '⌥⌘K' or 'Ctrl+Shift+Z'. */
+export function declaredModifiers(label = '') {
+  return {
+    meta: label.includes('⌘'),
+    ctrl: /Ctrl|⌃/.test(label),
+    alt: /⌥|Alt/.test(label),
+    shift: /⇧|Shift/.test(label)
+  };
+}
+
+const CODE_KEYS = { BracketRight: [']', '}'], BracketLeft: ['[', '{'], Backslash: ['\\', '|'], Equal: ['=', '+'], Minus: ['-', '_'], Quote: ["'", '"'], Semicolon: [';', ':'] };
+
+/**
+ * On a Mac, Option changes the typed character (⌥L types ¬), so with Option
+ * held the key is read from the physical key instead.
+ */
+export function normalizeKeyEvent(e) {
+  let key = e.key;
+  if (e.altKey && e.code) {
+    if (/^Key[A-Z]$/.test(e.code)) key = e.shiftKey ? e.code.slice(3) : e.code.slice(3).toLowerCase();
+    else if (/^Digit\d$/.test(e.code)) key = e.code.slice(5);
+    else if (CODE_KEYS[e.code]) key = CODE_KEYS[e.code][e.shiftKey ? 1 : 0];
+  }
+  return {
+    key, code: e.code, metaKey: e.metaKey, ctrlKey: e.ctrlKey, altKey: e.altKey, shiftKey: e.shiftKey,
+    target: e.target, repeat: e.repeat, original: e,
+    preventDefault: () => e.preventDefault(), stopPropagation: () => e.stopPropagation()
+  };
+}
+
+/**
+ * The shortcut a key press runs: among those whose test matches, the one that
+ * declares exactly the modifiers held wins, so ⌥⌘S is Subtract, not Save.
+ */
+export function resolveShortcut(shortcuts, event, mac = isMac) {
+  const candidates = shortcuts.filter(sc => { try { return sc.match(event); } catch { return false; } });
+  if (candidates.length < 2) return candidates[0] || null;
+  const exact = candidates.find(sc => {
+    const m = declaredModifiers(mac ? sc.macKey : sc.winKey);
+    return m.meta === Boolean(event.metaKey) && m.ctrl === Boolean(event.ctrlKey) &&
+      m.alt === Boolean(event.altKey) && m.shift === Boolean(event.shiftKey);
+  });
+  return exact || candidates[0];
+}
+
 export class ShortcutRegistry {
   constructor(appController) {
     this.app = appController;
     this.shortcuts = [];
     this.isSpacePressed = false;
     this.initDefaultShortcuts();
+    this.registerDrawingShortcuts();
     this.bindGlobalListener();
   }
 
@@ -39,6 +85,39 @@ export class ShortcutRegistry {
       match: (e) => ((isMac ? e.metaKey : e.ctrlKey) && e.shiftKey && e.key.toLowerCase() === 'z') ||
                     ((isMac ? e.metaKey : e.ctrlKey) && e.key.toLowerCase() === 'y'),
       handler: () => this.app.redo()
+    });
+
+    this.register({
+      id: 'copy',
+      name: 'Copy',
+      category: 'Edit',
+      macKey: '⌘C',
+      winKey: 'Ctrl+C',
+      match: (e) => (isMac ? e.metaKey : e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === 'c',
+      handler: () => this.app.copySelected?.()
+    });
+
+    this.register({
+      id: 'cut',
+      name: 'Cut',
+      category: 'Edit',
+      macKey: '⌘X',
+      winKey: 'Ctrl+X',
+      match: (e) => (isMac ? e.metaKey : e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === 'x',
+      handler: () => this.app.cutSelected?.()
+    });
+
+    this.register({
+      id: 'paste',
+      name: 'Paste',
+      category: 'Edit',
+      macKey: '⌘V',
+      winKey: 'Ctrl+V',
+      match: (e) => (isMac ? e.metaKey : e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === 'v',
+      // Left to the browser's paste event, which also carries copied images
+      // (app.handlePasteEvent).
+      nativeDefault: true,
+      handler: () => {}
     });
 
     this.register({
@@ -77,8 +156,18 @@ export class ShortcutRegistry {
       category: 'File',
       macKey: '⌘S',
       winKey: 'Ctrl+S',
-      match: (e) => (isMac ? e.metaKey : e.ctrlKey) && e.key.toLowerCase() === 's',
+      match: (e) => (isMac ? e.metaKey : e.ctrlKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 's',
       handler: () => this.app.saveProject()
+    });
+
+    this.register({
+      id: 'convertToSlot',
+      name: 'Convert to Slot / Wrap in New Slot',
+      category: 'Components',
+      macKey: '⇧⌘S',
+      winKey: 'Shift+Ctrl+S',
+      match: (e) => (isMac ? e.metaKey : e.ctrlKey) && e.shiftKey && !e.altKey && e.key.toLowerCase() === 's',
+      handler: () => this.app.convertSelectionToSlot()
     });
 
     this.register({
@@ -99,10 +188,9 @@ export class ShortcutRegistry {
       id: 'nextDocumentTab',
       name: 'Next Document Tab',
       category: 'Tabs',
-      macKey: 'Ctrl+Tab / ⌥⌘]',
+      macKey: 'Ctrl+Tab',
       winKey: 'Ctrl+Tab',
-      match: (e) => (e.ctrlKey && e.key === 'Tab' && !e.shiftKey) ||
-                    (e.metaKey && e.altKey && e.key === ']'),
+      match: (e) => e.ctrlKey && e.key === 'Tab' && !e.shiftKey,
       handler: () => this.app.cycleNextTab(1)
     });
 
@@ -110,10 +198,9 @@ export class ShortcutRegistry {
       id: 'prevDocumentTab',
       name: 'Previous Document Tab',
       category: 'Tabs',
-      macKey: 'Ctrl+⇧Tab / ⌥⌘[',
+      macKey: 'Ctrl+⇧Tab',
       winKey: 'Ctrl+Shift+Tab',
-      match: (e) => (e.ctrlKey && e.key === 'Tab' && e.shiftKey) ||
-                    (e.metaKey && e.altKey && e.key === '['),
+      match: (e) => e.ctrlKey && e.key === 'Tab' && e.shiftKey,
       handler: () => this.app.cycleNextTab(-1)
     });
 
@@ -152,22 +239,132 @@ export class ShortcutRegistry {
     });
 
     this.register({
-      id: 'aiAssistant',
-      name: 'Toggle AI Assistant',
-      category: 'AI',
+      id: 'placeImage',
+      name: 'Place Image',
+      category: 'Tools',
       macKey: '⌘⇧K',
       winKey: 'Ctrl+Shift+K',
       match: (e) => (isMac ? e.metaKey : e.ctrlKey) && e.shiftKey && e.key.toLowerCase() === 'k',
-      handler: () => this.app.toggleAIAssistant()
+      handler: () => this.app.placeImage()
+    });
+
+    // Arrow keys nudge the selection 1px (Shift: 10px), as in Figma.
+    this.register({
+      id: 'nudge',
+      name: 'Nudge Selection (⇧ for 10px)',
+      category: 'Arrange',
+      macKey: '← ↑ → ↓',
+      winKey: '← ↑ → ↓',
+      match: (e) => !e.metaKey && !e.ctrlKey && !e.altKey &&
+        ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key) &&
+        this.app.engine.getSelection().length > 0,
+      handler: (e) => {
+        const step = e.shiftKey ? 10 : 1;
+        const dx = e.key === 'ArrowLeft' ? -step : e.key === 'ArrowRight' ? step : 0;
+        const dy = e.key === 'ArrowUp' ? -step : e.key === 'ArrowDown' ? step : 0;
+        this.app.nudgeSelection(dx, dy);
+      }
+    });
+
+    this.register({
+      id: 'selectNextSibling',
+      name: 'Select Next / Previous Layer',
+      category: 'Navigation',
+      macKey: 'Tab / ⇧Tab',
+      winKey: 'Tab / Shift+Tab',
+      // Only while the canvas has focus, so Tab still moves between panel controls.
+      match: (e) => !e.metaKey && !e.ctrlKey && !e.altKey && e.key === 'Tab' &&
+        (document.activeElement === document.body || document.activeElement?.id === 'canvas2d'),
+      handler: (e) => this.app.selectSibling(e.shiftKey ? -1 : 1)
+    });
+
+    this.register({
+      id: 'toolHand',
+      name: 'Hand Tool',
+      category: 'Tools',
+      macKey: 'H',
+      winKey: 'H',
+      match: (e) => !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'h',
+      handler: () => this.app.setTool('hand')
+    });
+
+    this.register({
+      id: 'zoomTo100Shift0',
+      name: 'Zoom to 100%',
+      category: 'View',
+      macKey: '⇧0',
+      winKey: 'Shift+0',
+      match: (e) => !e.metaKey && !e.ctrlKey && e.shiftKey && (e.code === 'Digit0' || e.key === ')'),
+      handler: () => this.app.zoom100()
+    });
+
+    this.register({
+      id: 'zoomToSelection',
+      name: 'Zoom to Selection',
+      category: 'View',
+      macKey: '⇧2',
+      winKey: 'Shift+2',
+      match: (e) => !e.metaKey && !e.ctrlKey && e.shiftKey && (e.code === 'Digit2' || e.key === '@'),
+      handler: () => this.app.zoomToSelection()
+    });
+
+    this.register({
+      id: 'hideSelection',
+      name: 'Show / Hide Selection',
+      category: 'Object',
+      macKey: '⌘⇧H',
+      winKey: 'Ctrl+Shift+H',
+      match: (e) => (isMac ? e.metaKey : e.ctrlKey) && e.shiftKey && !e.altKey && e.key.toLowerCase() === 'h',
+      handler: () => this.app.toggleHideSelected()
+    });
+
+    this.register({
+      id: 'lockSelection',
+      name: 'Lock / Unlock Selection',
+      category: 'Object',
+      macKey: '⌘⇧L',
+      winKey: 'Ctrl+Shift+L',
+      match: (e) => (isMac ? e.metaKey : e.ctrlKey) && e.shiftKey && !e.altKey && e.key.toLowerCase() === 'l',
+      handler: () => this.app.toggleLockSelected()
+    });
+
+    this.register({
+      id: 'frameSelection',
+      name: 'Frame Selection',
+      category: 'Object',
+      macKey: '⌥⌘G',
+      winKey: 'Ctrl+Alt+G',
+      match: (e) => (isMac ? e.metaKey : e.ctrlKey) && e.altKey && !e.shiftKey && (e.code === 'KeyG' || e.key.toLowerCase() === 'g'),
+      handler: () => this.app.frameSelection()
+    });
+
+    this.register({
+      id: 'bringToFront',
+      name: 'Bring to Front',
+      category: 'Arrange',
+      macKey: '⌥⌘]',
+      winKey: 'Ctrl+Shift+]',
+      match: (e) => (isMac ? (e.metaKey && e.altKey) : (e.ctrlKey && e.shiftKey)) && (e.code === 'BracketRight' || e.key === ']' || e.key === '}'),
+      handler: () => this.app.reorderSelected('top')
+    });
+
+    this.register({
+      id: 'sendToBack',
+      name: 'Send to Back',
+      category: 'Arrange',
+      macKey: '⌥⌘[',
+      winKey: 'Ctrl+Shift+[',
+      match: (e) => (isMac ? (e.metaKey && e.altKey) : (e.ctrlKey && e.shiftKey)) && (e.code === 'BracketLeft' || e.key === '[' || e.key === '{'),
+      handler: () => this.app.reorderSelected('bottom')
     });
 
     this.register({
       id: 'toolSelect',
       name: 'Move / Select Tool',
       category: 'Tools',
-      macKey: 'V / Esc',
-      winKey: 'V / Esc',
-      match: (e) => !e.metaKey && !e.ctrlKey && !e.shiftKey && (e.key.toLowerCase() === 'v' || e.key === 'Escape'),
+      macKey: 'V',
+      winKey: 'V',
+      match: (e) => !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'v',
       handler: () => {
         if (this.app.isVectorEditMode) {
           this.app.drillOutSelection();
@@ -175,6 +372,16 @@ export class ShortcutRegistry {
           this.app.setTool('select');
         }
       }
+    });
+
+    this.register({
+      id: 'escape',
+      name: 'Exit Tool / Select Parent / Deselect',
+      category: 'Navigation',
+      macKey: 'Esc',
+      winKey: 'Esc',
+      match: (e) => e.key === 'Escape' && !e.metaKey && !e.ctrlKey,
+      handler: () => this.app.handleEscape()
     });
 
     this.register({
@@ -243,7 +450,7 @@ export class ShortcutRegistry {
       category: 'View',
       macKey: '⌘⇧0',
       winKey: 'Ctrl+Shift+0',
-      match: (e) => (isMac ? e.metaKey : e.ctrlKey) && e.shiftKey && e.key === '0',
+      match: (e) => (isMac ? e.metaKey : e.ctrlKey) && e.shiftKey && (e.key === '0' || e.code === 'Digit0'),
       handler: () => this.app.zoomToFit()
     });
 
@@ -263,7 +470,7 @@ export class ShortcutRegistry {
       category: 'Arrange',
       macKey: '⌘]',
       winKey: 'Ctrl+]',
-      match: (e) => (isMac ? e.metaKey : e.ctrlKey) && !e.altKey && e.key === ']',
+      match: (e) => (isMac ? e.metaKey : e.ctrlKey) && !e.altKey && !e.shiftKey && e.key === ']',
       handler: () => this.app.reorderSelected('up')
     });
 
@@ -273,7 +480,7 @@ export class ShortcutRegistry {
       category: 'Arrange',
       macKey: '⌘[',
       winKey: 'Ctrl+[',
-      match: (e) => (isMac ? e.metaKey : e.ctrlKey) && !e.altKey && e.key === '[',
+      match: (e) => (isMac ? e.metaKey : e.ctrlKey) && !e.altKey && !e.shiftKey && e.key === '[',
       handler: () => this.app.reorderSelected('down')
     });
 
@@ -378,13 +585,13 @@ export class ShortcutRegistry {
     });
 
     this.register({
-      id: 'tabAiAssistant',
-      name: 'Switch to AI Assistant',
+      id: 'modeDesignSystem',
+      name: 'Design System & Tokens',
       category: 'Panels',
       macKey: '⌥2',
       winKey: 'Alt+2',
-      match: (e) => e.altKey && !e.metaKey && !e.ctrlKey && e.key === '2',
-      handler: () => document.getElementById('btnTabAiAssistant')?.click()
+      match: (e) => e.altKey && !e.metaKey && !e.ctrlKey && !e.shiftKey && e.key === '2',
+      handler: () => document.getElementById('tabModeDesignSystem')?.click()
     });
 
     this.register({
@@ -431,9 +638,10 @@ export class ShortcutRegistry {
       id: 'mcp-hub',
       name: 'Open MCP Hub & Registry',
       category: 'System',
-      macKey: '⌘⌥M',
-      winKey: 'Ctrl+Alt+M',
-      match: (e) => (isMac ? (e.metaKey && e.altKey) : (e.ctrlKey && e.altKey)) && e.key.toLowerCase() === 'm',
+      // Shift added so it no longer clashes with Use as mask (Ctrl+Alt+M on Windows, as in Figma).
+      macKey: '⌘⌥⇧M',
+      winKey: 'Ctrl+Alt+Shift+M',
+      match: (e) => (isMac ? (e.metaKey && e.altKey) : (e.ctrlKey && e.altKey)) && e.shiftKey && e.key.toLowerCase() === 'm',
       handler: () => this.app.openMcpHub()
     });
 
@@ -540,6 +748,18 @@ export class ShortcutRegistry {
     });
 
     this.register({
+      id: 'layoutGrids',
+      name: 'Show / Hide Layout Grids',
+      category: 'View',
+      macKey: '⌃G',
+      winKey: 'Ctrl+Shift+4',
+      match: (e) => isMac
+        ? (e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && (e.code === 'KeyG' || e.key.toLowerCase() === 'g'))
+        : (e.ctrlKey && e.shiftKey && !e.altKey && (e.code === 'Digit4' || e.key === '4' || e.key === '$')),
+      handler: () => this.app.toggleLayoutGrids()
+    });
+
+    this.register({
       id: 'pixelGrid',
       name: 'Toggle Pixel Grid',
       category: 'View',
@@ -557,6 +777,16 @@ export class ShortcutRegistry {
       winKey: 'Shift+R',
       match: (e) => !e.metaKey && !e.ctrlKey && e.shiftKey && e.key.toLowerCase() === 'r',
       handler: () => this.app.toggleRulers()
+    });
+
+    this.register({
+      id: 'guides',
+      name: 'Toggle Guides',
+      category: 'View',
+      macKey: '⇧;',
+      winKey: 'Shift+;',
+      match: (e) => !e.metaKey && !e.ctrlKey && e.shiftKey && e.key === ';',
+      handler: () => this.app.toggleGuides()
     });
 
     this.register({
@@ -593,9 +823,10 @@ export class ShortcutRegistry {
       id: 'importDesign',
       name: 'Import Design (Sketch/Figma/SVG)',
       category: 'File',
-      macKey: '⌘⌥I',
-      winKey: 'Ctrl+Alt+I',
-      match: (e) => (isMac ? (e.metaKey && e.altKey) : (e.ctrlKey && e.altKey)) && e.key.toLowerCase() === 'i',
+      // ⌥⌘I is Intersect; Ctrl+Shift+I would open the browser's developer tools.
+      macKey: '⇧⌘I',
+      winKey: 'Ctrl+Alt+Shift+I',
+      match: (e) => (isMac ? (e.metaKey && e.shiftKey && !e.altKey) : (e.ctrlKey && e.altKey && e.shiftKey)) && (e.code === 'KeyI' || e.key.toLowerCase() === 'i'),
       handler: () => this.app.openImportModal()
     });
 
@@ -651,13 +882,32 @@ export class ShortcutRegistry {
   }
 
 
+  registerDrawingShortcuts() {
+    const plain = e => !e.metaKey && !e.ctrlKey && !e.altKey;
+    const cmd = e => (isMac ? e.metaKey : e.ctrlKey);
+    this.register({ id: 'toolPencil', name: 'Pencil Tool', category: 'Tools', macKey: '⇧P', winKey: 'Shift+P',
+      match: e => plain(e) && e.shiftKey && e.key.toLowerCase() === 'p', handler: () => this.app.setTool('pencil') });
+    this.register({ id: 'toolArrow', name: 'Arrow Tool', category: 'Tools', macKey: '⇧L', winKey: 'Shift+L',
+      match: e => plain(e) && e.shiftKey && e.key.toLowerCase() === 'l', handler: () => this.app.setTool('arrow') });
+    this.register({ id: 'eyedropper', name: 'Pick Color', category: 'Tools', macKey: 'I', winKey: 'I',
+      match: e => plain(e) && !e.shiftKey && e.key.toLowerCase() === 'i', handler: () => this.app.startEyedropper() });
+    this.register({ id: 'opacityDigits', name: 'Set Opacity (1–9 = 10–90%, 0 = 100%)', category: 'Object', macKey: '0–9', winKey: '0–9',
+      match: e => plain(e) && !e.shiftKey && /^Digit\d$/.test(e.code || ''), handler: e => this.app.setSelectionOpacityFromKey(e.code.slice(5)) });
+    this.register({ id: 'copyProperties', name: 'Copy Properties', category: 'Edit', macKey: '⌥⌘C', winKey: 'Ctrl+Alt+C',
+      match: e => cmd(e) && e.altKey && e.key.toLowerCase() === 'c', handler: () => this.app.copyProperties() });
+    this.register({ id: 'pasteProperties', name: 'Paste Properties', category: 'Edit', macKey: '⌥⌘V', winKey: 'Ctrl+Alt+V',
+      match: e => cmd(e) && e.altKey && e.key.toLowerCase() === 'v', handler: () => this.app.pasteProperties() });
+    this.register({ id: 'useAsMask', name: 'Use as Mask', category: 'Object', macKey: 'Ctrl+⌘M', winKey: 'Ctrl+Alt+M',
+      match: e => (isMac ? e.metaKey && e.ctrlKey : e.ctrlKey && e.altKey) && e.key.toLowerCase() === 'm', handler: () => this.app.toggleMask() });
+  }
+
   bindGlobalListener() {
     if (typeof window === 'undefined') return;
 
     window.addEventListener('keydown', (e) => {
       // Don't intercept if user is typing in an active text input or textarea
       const tag = document.activeElement?.tagName?.toLowerCase();
-      if (tag === 'input' || tag === 'textarea' || document.activeElement?.isContentEditable) {
+      if (tag === 'input' || tag === 'textarea' || tag === 'select' || document.activeElement?.isContentEditable) {
         if (e.key === 'Escape') {
           document.activeElement.blur();
         }
@@ -672,12 +922,11 @@ export class ShortcutRegistry {
         return;
       }
 
-      for (const sc of this.shortcuts) {
-        if (sc.match(e)) {
-          e.preventDefault();
-          sc.handler();
-          return;
-        }
+      const event = normalizeKeyEvent(e);
+      const sc = resolveShortcut(this.shortcuts, event);
+      if (sc) {
+        if (!sc.nativeDefault) e.preventDefault();
+        sc.handler(event);
       }
     });
 

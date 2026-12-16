@@ -15,7 +15,7 @@ async def test_model_manager_registers_all_candidates():
 
     # Verify candidate models specified in Section 5
     assert "mock-synth-v1" in model_ids
-    assert "llama3.1" in model_ids
+    assert "ollama" in model_ids
     assert "qwen3-vl-8b" in model_ids
     assert "gemma-4-12b" in model_ids
     assert "qwen3-32b" in model_ids

@@ -49,13 +49,17 @@ export class MarkdownDesignParser {
     };
 
     let currentSection = '';
+    let titled = false;
 
     for (let rawLine of lines) {
       const line = rawLine.trim();
       if (!line) continue;
 
       if (line.startsWith('# ')) {
-        spec.title = line.substring(2).trim();
+        // The first H1 names the document; later ones are section headings.
+        currentSection = line.substring(2).trim().toLowerCase();
+        if (!titled) spec.title = line.substring(2).trim();
+        titled = true;
       } else if (line.startsWith('## ')) {
         currentSection = line.substring(3).trim().toLowerCase();
       } else if (line.startsWith('- ') || line.startsWith('* ')) {
@@ -440,12 +444,16 @@ export class MarkdownDesignParser {
 
     // Generate Spec Coverage Checklist and Ambiguity Analysis (Section 6 & 2.1)
     const specCoverage = [];
+    // A requirement counts as covered only if a generated layer actually carries it.
     spec.components.forEach((c) => {
+      const wanted = c.toLowerCase();
+      const hit = operations.find(({ node }) => node &&
+        `${node.name} ${node.text?.content || ''}`.toLowerCase().includes(wanted));
       specCoverage.push({
         requirement: c,
-        status: 'covered',
-        mappedNodeName: c,
-        layerId: rootFrame.id
+        status: hit ? 'covered' : 'missing',
+        mappedNodeName: hit ? hit.node.name : null,
+        layerId: hit ? hit.node.id : null
       });
     });
     if (spec.layout) {
@@ -568,3 +576,73 @@ export function parseMarkdownDesignSpec(markdownText) {
   return result;
 }
 
+
+/**
+ * Converts the structured spec from parseMarkdownDesignSpec into a flat list of AI
+ * operations (CreatePage + template nodes per screen).
+ *
+ * This is the missing bridge between the spec parser and the execution engine.
+ * Used as the no-LLM template fallback for multi-screen markdown specs.
+ *
+ * @param {Object} spec — result of parseMarkdownDesignSpec()
+ * @returns {{ operations: Array, screenCount: number }}
+ */
+export function markdownSpecToOperations(spec) {
+  const operations = [];
+  const screens = spec.screens?.length
+    ? spec.screens
+    : [{ name: spec.title || 'Screen', components: [], width: 1440, height: 900 }];
+
+  for (let i = 0; i < screens.length; i++) {
+    const screen = screens[i];
+    const pageId = `page_${i}`;
+    const route = `/${screen.name.toLowerCase().replace(/\s+/g, '-')}`;
+
+    // CREATE_PAGE for each screen
+    operations.push({
+      type: 'CreatePage',
+      id: pageId,
+      pageName: screen.name,
+      route,
+      isFlowStart: i === 0,
+      flowName: i === 0 ? (spec.title || 'Main Flow') : undefined
+    });
+
+    // Build a template frame for this screen using the MarkdownDesignParser
+    const parser = new MarkdownDesignParser();
+    const templateSpec = {
+      title: screen.name,
+      objective: spec.objective || screen.name,
+      layout: {
+        width: screen.width || 1440,
+        height: screen.height || 900,
+        mode: 'desktop',
+        sidebarWidth: 240,
+        headerHeight: 72
+      },
+      components: screen.components || [],
+      designSystem: {
+        font: 'Inter',
+        spacingScale: [4, 8, 12, 16, 24, 32],
+        borderRadius: 8,
+        primaryColor: '#2563EB',
+        secondaryColor: '#8B5CF6',
+        neutralBg: '#0f172a',
+        surfaceBg: '#1e293b',
+        textColor: '#f8fafc',
+        mutedColor: '#94a3b8',
+        borderColor: '#334155'
+      },
+      behaviors: spec.behaviors || [],
+      rawText: screen.name
+    };
+
+    const screenPlan = parser.buildDesignPlan(templateSpec);
+    // Tag each op with the page model id so the executor places it on the right page
+    for (const op of screenPlan.operations) {
+      operations.push({ ...op, pageId });
+    }
+  }
+
+  return { operations, screenCount: screens.length };
+}

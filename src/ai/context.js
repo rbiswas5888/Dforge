@@ -64,6 +64,24 @@ export class ContextManager {
       }
     }
 
+    // Cross-page awareness: send all pages' names and frame counts (not full nodes)
+    context.allPages = (this.doc.pages || []).map(p => ({
+      id: p.id,
+      name: p.name,
+      route: p.route || '/',
+      screenCount: (p.rootIds || []).length
+    }));
+
+    // Existing journey flows across all pages
+    const flows = [];
+    for (const p of this.doc.pages || []) {
+      for (const id of p.rootIds || []) {
+        const n = p.nodes[id];
+        if (n?.isFlowStart) flows.push({ pageId: p.id, pageName: p.name, flowName: n.flowName || n.name });
+      }
+    }
+    if (flows.length) context.journey = { existingFlows: flows };
+
     // Apply privacy filtering
     if (this.privacyMode === PRIVACY_MODES.REDACT_TEXT) {
       this.redactTextInContext(context);
@@ -72,6 +90,10 @@ export class ContextManager {
     // Enforce token budget by trimming
     const serialized = JSON.stringify(context, null, 2);
     if (serialized.length > this.maxContextChars) {
+      // First trim: strip frame details from non-active pages
+      context.allPages = context.allPages?.map(p =>
+        p.id === page.id ? p : { id: p.id, name: p.name, route: p.route }
+      );
       context.designTokens = context.designTokens.slice(0, 10);
       context.availableComponents = context.availableComponents.slice(0, 5);
     }

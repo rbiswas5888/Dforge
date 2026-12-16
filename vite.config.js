@@ -4,7 +4,10 @@ import { defineConfig } from 'vite';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
 
+// The shell and its UI kit (src/ui/kit) are plain ES modules: no JSX, no
+// framework runtime to pre-bundle.
 export default defineConfig({
+  base: './',
   build: {
     rollupOptions: {
       input: {

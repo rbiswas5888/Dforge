@@ -1,62 +1,99 @@
 /**
- * DesignForge AI - OpenAI & OpenAI-Compatible Provider Adapter
- * Supports OpenAI (GPT-4o), Ollama (localhost:11434/v1), LM Studio, and custom LLM endpoints
+ * DesignForge AI - OpenAI & OpenAI-compatible provider
+ *
+ * One adapter for every provider that speaks POST /chat/completions with tool
+ * calls: OpenAI, Mistral, Groq, DeepSeek, xAI, OpenRouter, Together and custom
+ * endpoints (LM Studio, vLLM, LiteLLM, Azure OpenAI, ...).
+ *
+ * Requests go to the local gateway (/api/llm/<id>), which attaches the key
+ * from the server environment (.env.local) or the one typed into Settings,
+ * so keys and endpoints never need to be in source control.
  */
 
 import { BaseProvider } from './provider-base.js';
-import { DESIGN_TOOLS_SCHEMA, ProviderError, CancellationError } from '../types.js';
+import { DESIGN_TOOLS_SCHEMA, ProviderError, explainProviderError, CancellationError, toolCallToOperation } from '../types.js';
+import { getHostedProvider } from '../provider_catalog.js';
+
+// Reasoning models reject a custom temperature.
+const FIXED_TEMPERATURE = /^(o\d|gpt-5|deepseek-reasoner)/;
 
 export class OpenAIProvider extends BaseProvider {
+  static defaultEndpoint() {
+    return getHostedProvider('openai').upstream;
+  }
+
   static get SUPPORTED_MODELS() {
-    return ['gpt-4o', 'gpt-4o-mini', 'o1', 'o3-mini', 'gpt-4-turbo'];
+    return getHostedProvider('openai').models.map(m => m.id);
   }
 
   get SUPPORTED_MODELS() {
-    return OpenAIProvider.SUPPORTED_MODELS;
+    return (this.catalog?.models || []).map(m => m.id);
   }
 
   constructor(config = {}) {
+    const name = config.name || 'openai';
+    const catalog = getHostedProvider(name) || getHostedProvider('openai');
     super({
-      name: 'openai',
-      model: config.model || 'gpt-4o',
-      endpoint: config.endpoint || 'https://api.openai.com/v1',
+      name,
+      model: config.model || catalog.defaultModel,
       temperature: config.temperature !== undefined ? config.temperature : 0.2,
-      ...config
+      ...config,
+      name
     });
+    this.catalog = catalog;
+    this.label = catalog.label;
+    this.temperature = config.temperature !== undefined ? config.temperature : 0.2;
+    this.gateway = config.gateway || `/api/llm/${name}`;
+    // Blank endpoint = the gateway's configured upstream (<ENV>_BASE_URL or the official API).
+    this.endpoint = config.endpoint || '';
+    this.serverKey = false;
+    this.serverEndpoint = false;
+  }
+
+  setEndpoint(value) {
+    this.endpoint = value || '';
+  }
+
+  get isConfigured() {
+    if (this.catalog?.requiresEndpoint) return Boolean(this.connected || this.serverEndpoint);
+    return Boolean(this.connected || this.serverKey);
+  }
+
+
+  async readError(response) {
+    const text = await response.text().catch(() => '');
+    try {
+      const data = JSON.parse(text);
+      return data.error?.message || data.error || text || response.statusText;
+    } catch {
+      return text || response.statusText;
+    }
+  }
+
+  async listModels() {
+    const response = await fetch(`${this.gateway}/models`, { headers: this.headers() });
+    if (!response.ok) throw Object.assign(new Error(await this.readError(response)), { status: response.status });
+    const data = await response.json();
+    return (data.data || []).map(m => m.id).filter(Boolean).sort();
   }
 
   async testConnection() {
-    if (!this.apiKey && !this.endpoint.includes('localhost')) {
-      return { success: false, message: 'API key is required for hosted OpenAI inference.' };
-    }
-
     try {
-      const res = await fetch(`${this.endpoint}/models`, {
-        method: 'GET',
-        headers: {
-          'Authorization': `Bearer ${this.apiKey}`
-        }
-      });
-      if (res.ok) {
-        return { success: true, message: `Connected to ${this.endpoint} successfully.` };
-      }
-      return { success: false, message: `Server returned status ${res.status}: ${res.statusText}` };
+      const models = await this.listModels();
+      return { success: true, message: `Connected to ${this.label} — ${models.length} model(s) available. The key works; generating also needs credit on the account, which this test does not use.` };
     } catch (err) {
-      return { success: false, message: `Connection failed: ${err.message}` };
+      return { success: false, message: explainProviderError(err.message, this.label, err.status).message };
     }
   }
 
   async generate(prompt, context, options = {}) {
     const { signal, onProgress } = options;
+    this.lastUsage = null;
     this.checkSignal(signal);
-
-    if (!this.apiKey && !this.endpoint.includes('localhost')) {
-      throw new ProviderError('API Key not configured. Please supply an API key in settings or use Local Provider.', 'openai', 401);
-    }
 
     if (onProgress) onProgress({ step: 1, total: 3, message: `Connecting to ${this.model}...` });
 
-    const tools = DESIGN_TOOLS_SCHEMA.map(t => ({
+    const tools = (options.tools || DESIGN_TOOLS_SCHEMA).map(t => ({
       type: 'function',
       function: {
         name: t.name,
@@ -69,14 +106,26 @@ export class OpenAIProvider extends BaseProvider {
       {
         role: 'system',
         content: `You are DesignForge AI, a native design platform model. You operate on the user's active canvas document by calling design tools.
-Available context:
+Canvas context:
 ${JSON.stringify(context, null, 2)}
 
+${options.designSystemBrief || ''}
+
 Rules:
-1. Call appropriate design tools to fulfill user intent (CreateNode, UpdateNode, ApplyLayout, etc.).
-2. Use existing design tokens for colors, gaps, and radii wherever possible.
+1. Call design tools to fulfil the request: InsertComponent for UI components, CreateNode for layout frames and text, UpdateNode / ApplyLayout for changes.
+2. Follow the DESIGN SYSTEMS section above: use its components and bind its tokens.
 3. Keep layout responsive using Auto-Layout stack-horizontal or stack-vertical.
-4. Always provide an explanation of the changes made.`
+4. Always provide an explanation of the changes made.
+
+Multi-screen journey rules (apply when the request describes multiple screens or a user flow):
+5. Call CreatePage once per screen BEFORE its CreateNode calls. Assign a short 'id' (e.g. "login", "home").
+6. Tag every CreateNode and InsertComponent with 'pageId' matching that screen's CreatePage id.
+7. After all screens, call CreatePrototypeConnection for each navigation link:
+   - sourceNodeId: id of the button/interactive element
+   - targetPageId: the id from the destination screen's CreatePage
+   - trigger: "click", action: "navigate"
+8. Set isFlowStart: true on the first CreatePage with a descriptive flowName.
+9. Use semantic screen names: "Login", "Dashboard", "Profile" — never "Screen 1".`
       },
       {
         role: 'user',
@@ -84,28 +133,27 @@ Rules:
       }
     ];
 
+    const body = {
+      model: this.model,
+      messages,
+      tools,
+      tool_choice: 'auto'
+    };
+    if (!FIXED_TEMPERATURE.test(this.model)) body.temperature = this.temperature;
+
     try {
-      const response = await fetch(`${this.endpoint}/chat/completions`, {
+      const response = await fetch(`${this.gateway}/chat/completions`, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${this.apiKey}`
-        },
-        body: JSON.stringify({
-          model: this.model,
-          messages,
-          tools,
-          tool_choice: 'auto',
-          temperature: 0.2
-        }),
+        headers: this.headers(),
+        body: JSON.stringify(body),
         signal
       });
 
       if (!response.ok) {
-        const errorText = await response.text();
-        throw new ProviderError(errorText || response.statusText, 'openai', response.status);
+        throw new ProviderError(await this.readError(response), this.name, response.status);
       }
 
+      this.noteUsage(response);
       this.checkSignal(signal);
       if (onProgress) onProgress({ step: 2, total: 3, message: 'Parsing structured operations...' });
 
@@ -117,11 +165,8 @@ Rules:
       const operations = [];
       for (const tc of toolCalls) {
         try {
-          const args = JSON.parse(tc.function.arguments);
-          operations.push({
-            type: tc.function.name,
-            ...args
-          });
+          const args = typeof tc.function.arguments === 'string' ? JSON.parse(tc.function.arguments) : (tc.function.arguments || {});
+          operations.push(toolCallToOperation(tc.function.name, args));
         } catch (e) {
           console.warn('Failed to parse tool call arguments:', tc);
         }
@@ -139,7 +184,7 @@ Rules:
       if (err instanceof ProviderError || err instanceof CancellationError) {
         throw err;
       }
-      throw new ProviderError(err.message, 'openai', null, err);
+      throw new ProviderError(err.message, this.name, null, err);
     }
   }
 }

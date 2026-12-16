@@ -105,7 +105,9 @@ assert.strictEqual(engine.getNode(cardFrame.id).layout.mode, 'none');
 
 const compId = engine.createComponentFromNode(cardFrame.id);
 assert.ok(compId);
-assert.strictEqual(engine.getNode(cardFrame.id).type, 'instance');
+// The layer becomes the main component (as in Figma); copies of it are instances.
+assert.strictEqual(engine.getNode(cardFrame.id).type, 'frame');
+assert.strictEqual(engine.getNode(cardFrame.id).isMainComponent, true);
 assert.ok(doc.components.some(c => c.id === compId));
 console.log('   ✓ Auto-Layout toggle and Component instantiation verified.');
 

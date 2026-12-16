@@ -2,6 +2,8 @@
  * DesignForge AI - Layout & Style Transformer
  * Converts scene graph geometry, Auto-Layout, and visual styling into CSS / CSS Modules / Tailwind
  */
+import { layoutContainerCss, gridChildCss } from '../engine/grid_layout.js';
+import { patternFillCss, noiseCss, normalizeProgressiveBlur } from '../engine/draw_effects.js';
 
 export class LayoutTransformer {
   constructor(options = {}) {
@@ -62,19 +64,51 @@ export class LayoutTransformer {
         s['padding'] = `${pTop}px ${pRight}px ${pBottom}px ${pLeft}px`;
       }
       s['box-sizing'] = 'border-box';
+      // 2D grid (fr / auto / px / minmax tracks) and wrapping stacks override the plain flex row/column.
+      const container = layoutContainerCss(node.layout);
+      if (container.display) {
+        delete s['flex-direction'];
+        if (container.display === 'grid') { delete s['justify-content']; delete s['align-items']; }
+        Object.assign(s, container);
+      }
     }
+    Object.assign(s, gridChildCss(node));
 
     // Fills & Background
     if (node.style?.fills && node.style.fills.length > 0) {
       const fill = node.style.fills[0];
       if (fill.type === 'solid' && fill.color) {
         // Resolve token binding if available
-        const tokenRef = node.tokenBindings?.['fills.0.color'];
+        const tokenRef = node.tokenBindings?.['fills.0.color'] || fill.tokenId;
         if (tokenRef && this.tokenMap.has(tokenRef)) {
           s['background-color'] = `var(${this.tokenMap.get(tokenRef)})`;
         } else {
           s['background-color'] = fill.color;
         }
+      }
+      // Later fills stack on top, as CSS backgrounds do (first listed = top).
+      const layers = [];
+      for (const f of [...node.style.fills].reverse()) {
+        if (f.visible === false) continue;
+        if (f.type === 'pattern' && f.pattern?.shape !== 'layer') layers.push(patternFillCss({ color: f.color, ...(f.pattern || {}) }));
+        if (f.type === 'noise') layers.push(`${noiseCss({ color: f.color, ...(f.noise || {}) })} 0 0 / 160px 160px`);
+      }
+      if (layers.length) s['background'] = [...layers, s['background-color']].filter(Boolean).join(', ');
+    }
+
+    // Effects: grain overlays and progressive blur.
+    for (const e of node.style?.effects || []) {
+      if (!e || e.visible === false) continue;
+      if (e.type === 'noise' || e.type === 'texture') {
+        s['background-image'] = [noiseCss(e), s['background-image']].filter(Boolean).join(', ');
+      } else if (e.type === 'progressive-blur') {
+        // The usual web technique: one blur, faded in with a gradient mask along the direction.
+        const b = normalizeProgressiveBlur(e);
+        const angle = Math.round((Math.atan2(b.end.y - b.start.y, b.end.x - b.start.x) * 180) / Math.PI + 90);
+        s[b.mode === 'background' ? 'backdrop-filter' : 'filter'] = `blur(${Math.max(b.startRadius, b.endRadius)}px)`;
+        const from = b.startRadius <= b.endRadius ? 'transparent' : '#000';
+        const to = b.startRadius <= b.endRadius ? '#000' : 'transparent';
+        s['mask-image'] = `linear-gradient(${angle}deg, ${from}, ${to})`;
       }
     }
 
@@ -104,6 +138,10 @@ export class LayoutTransformer {
       s['color'] = node.text.color || '#f8fafc';
       s['line-height'] = node.text.lineHeight || 1.4;
       s['margin'] = '0';
+      // CSS text-wrap: balance spreads lines evenly (headings), pretty avoids a lone last word.
+      if (node.text.textWrap === 'balance' || node.text.textWrap === 'pretty') {
+        s['text-wrap'] = node.text.textWrap;
+      }
       if (node.text.textAlign) {
         s['text-align'] = node.text.textAlign;
       }

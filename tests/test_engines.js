@@ -2,6 +2,7 @@
  * DesignForge AI - Automated Engine Verification Suite
  */
 
+import { useMockProvider } from './helpers/mock_provider.js';
 import assert from 'node:assert';
 import { createInitialDocument, createNode } from '../src/engine/document.js';
 import { CommandEngine } from '../src/engine/commands.js';
@@ -84,6 +85,7 @@ console.log('   ✓ React Compiler successfully emitted %d source files and live
 // 4. AI Design Engine Validation
 console.log('4. Testing AI Engine Intent & Structured Action Planning...');
 const ai = new AIEngine(engine);
+useMockProvider(ai.service);
 
 // Test Pricing Table Generation
 const pricingPlan = await ai.generateDesignPlan('Create a SaaS pricing table with 3 tiers');

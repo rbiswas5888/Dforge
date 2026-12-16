@@ -148,24 +148,26 @@ console.log('   ✓ Deletion guard protects projects containing files from accid
 
 // 7. HTML and UI Wiring Verification
 console.log('\n7. Testing Workspace HTML & UI Component Wiring...');
-const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+// The workspace home and its dialogs are the UI kit (src/ui/kit/workspace.js); check them with index.html.
+const html = ['index.html', 'src/ui/kit/workspace.js']
+  .map(file => fs.readFileSync(path.join(root, file), 'utf8')).join('\n');
 const app = fs.readFileSync(path.join(root, 'src/app.js'), 'utf8');
 
 // Persistent top-level destinations (Level 1)
-assert.match(html, /id="workspaceRailSettings"/, 'Global Settings destination in sidebar');
-assert.match(html, /id="workspaceRailOrganization"/, 'Global Organization destination in sidebar');
+assert.match(html, /['"]workspaceRailSettings['"]/, 'Global Settings destination in sidebar');
+assert.match(html, /['"]workspaceRailOrganization['"]/, 'Global Organization destination in sidebar');
 
 // Screen hierarchy containers
-assert.match(html, /id="workspaceProjectsView"/, 'Level 2 Projects List container');
-assert.match(html, /id="workspaceProjectDetailView"/, 'Level 3 Project Detail container');
-assert.match(html, /id="workspaceProjectSettingsView"/, 'Level 4 Project Settings container');
-assert.match(html, /id="workspaceRecentFilesView"/, 'Level 1 Recently Opened container');
+assert.match(html, /id(?:=|: )["']workspaceProjectsView["']/, 'Level 2 Projects List container');
+assert.match(html, /id(?:=|: )["']workspaceProjectDetailView["']/, 'Level 3 Project Detail container');
+assert.match(html, /id(?:=|: )["']workspaceProjectSettingsView["']/, 'Level 4 Project Settings container');
+assert.match(html, /id(?:=|: )["']workspaceRecentFilesView["']/, 'Level 1 Recently Opened container');
 
 // Navigation affordances in editor
 assert.match(html, /id="btnTopbarProjectCrumb"/, 'Topbar project crumb return affordance');
 assert.match(html, /id="btnQuickFileSwitcher"/, 'Quick file switcher trigger');
-assert.match(html, /id="workspaceFileSwitcherModal"/, 'Quick file switcher modal');
-assert.match(html, /id="workspaceNewFileModal"/, 'New design file modal');
+assert.match(html, /id(?:=|: )["']workspaceFileSwitcherModal["']/, 'Quick file switcher modal');
+assert.match(html, /id(?:=|: )["']workspaceNewFileModal["']/, 'New design file modal');
 
 // App controller handlers
 assert.match(app, /openProjectDetail\(/, 'openProjectDetail handler');

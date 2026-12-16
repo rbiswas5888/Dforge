@@ -249,11 +249,13 @@ export function createStyleDef(name, category, properties = {}, options = {}) {
  */
 export function exportToDTCGFormat(registry) {
   const root = {
-    $description: registry.description || 'DesignForge AI Token Export',
-    $version: registry.version || '1.0.0'
+    $description: registry?.description || 'DesignForge AI Token Export',
+    $version: registry?.version || '1.0.0'
   };
 
-  const tokens = typeof registry.getAllTokens === 'function' ? registry.getAllTokens() : Object.values(registry.tokens || {});
+  const tokens = Array.isArray(registry)
+    ? registry
+    : (typeof registry?.getAllTokens === 'function' ? registry.getAllTokens() : Object.values(registry?.tokens || {}));
   for (const token of tokens) {
     const parts = (token.name || token.id).split(/[\/\.]/);
     let curr = root;
@@ -277,6 +279,7 @@ export function exportToDTCGFormat(registry) {
       $extensions: {
         'com.designforge': {
           id: token.id,
+          name: token.name,
           tier: token.tier || 'primitive',
           codeSyntax: token.codeSyntax || {},
           collectionId: token.collectionId || 'collection_default'

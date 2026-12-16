@@ -1,0 +1,40 @@
+{
+  "//": "Type-checks files marked // @ts-check (the agent-native server modules). Other JavaScript is not checked. No build output.",
+  "compilerOptions": {
+    "allowJs": true,
+    "checkJs": false,
+    "noEmit": true,
+    "strict": false,
+    "noImplicitAny": false,
+    "strictNullChecks": false,
+    "target": "ES2022",
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "types": [
+      "node"
+    ],
+    "skipLibCheck": true
+  },
+  "files": [
+    "src/engine/patch/schemas.js",
+    "src/engine/patch/apply_operations.js",
+    "src/engine/patch/integrity.js",
+    "src/engine/patch/stores.js",
+    "src/engine/patch/audit_log.js",
+    "src/engine/patch/patch_service.js",
+    "src/engine/patch/proposals.js",
+    "src/mcp/security/local_guard.js",
+    "src/mcp/agent/context.js",
+    "src/mcp/agent/server.js",
+    "src/mcp/agent/http_transport.js",
+    "src/mcp/agent/local.js",
+    "src/mcp/agent/platform.js",
+    "src/mcp/agent/review_api.js",
+    "src/mcp/remote/config.js",
+    "src/mcp/remote/auth.js",
+    "src/mcp/remote/grants.js",
+    "src/mcp/remote/rate_limit.js",
+    "src/mcp/remote/remote.js",
+    "bin/df-mcp.js"
+  ]
+}

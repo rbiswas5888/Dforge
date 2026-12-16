@@ -218,8 +218,10 @@ describe('DesignForge AI: Component & Variable Management + Multi-LLM Engine', (
       });
       engine.addNode(sourceButton, page.id, 'Add Source Button');
 
-      // Replace with Material UI Button ('mui-button')
-      const replaceRes = compVarManager.replaceComponent(sourceButton.id, 'mui-button');
+      // Replace with a project design-system component
+      const { registry } = compVarManager;
+      const buttonDef = registry.registerComponent('Button', { category: 'Actions' });
+      const replaceRes = compVarManager.replaceComponent(sourceButton.id, buttonDef.id);
       assert.equal(replaceRes.success, true);
       assert.equal(replaceRes.replacementName, 'Button');
 
@@ -276,8 +278,11 @@ describe('DesignForge AI: Component & Variable Management + Multi-LLM Engine', (
       const { registry } = setupTestEnvironment();
       const indexer = new DesignSystemRepositoryIndexer(registry);
 
+      registry.registerComponent('Primary Button', { category: 'Actions', description: 'Primary action button with rounded border' });
+      registry.registerComponent('Card', { category: 'Layout' });
+      indexer.setRegistryAndDoc(registry, null);
       const stats = indexer.buildIndex();
-      assert.ok(stats.componentCount >= 30, 'Should index 30+ canonical catalog components');
+      assert.ok(stats.componentCount >= 2, 'Indexes the project components');
       assert.ok(stats.tokenCount >= 4, 'Should index design tokens');
       assert.ok(stats.variableCount >= 2, 'Should index variables');
 
@@ -285,26 +290,19 @@ describe('DesignForge AI: Component & Variable Management + Multi-LLM Engine', (
       const result = indexer.retrieveRelevantContext('primary action button with rounded border');
       assert.ok(result.components.length > 0, 'Retrieves relevant button components');
       assert.ok(result.components.some(c => c.name.toLowerCase().includes('button')));
-      assert.ok(result.contextPrompt.includes('### Canonical Material UI & Design System Components:'));
+      assert.ok(result.contextPrompt.includes('### Design System Components:'));
       assert.ok(result.citations.length > 0, 'Includes provenance citations');
     });
 
     it('7. Multi-LLM Providers support required models and configurations', () => {
-      // OpenAI Provider models check
-      const openai = new OpenAIProvider({ apiKey: 'test-key', model: 'gpt-4o' });
-      assert.ok(openai.SUPPORTED_MODELS.includes('gpt-4o'));
-      assert.ok(openai.SUPPORTED_MODELS.includes('gpt-4o-mini'));
-      assert.ok(openai.SUPPORTED_MODELS.includes('o1'));
-      assert.ok(openai.SUPPORTED_MODELS.includes('o3-mini'));
-      assert.ok(openai.SUPPORTED_MODELS.includes('gpt-4-turbo'));
-
-      // Gemini Provider models check
-      const gemini = new GeminiProvider({ apiKey: 'test-gemini', model: 'gemini-2.5-pro' });
-      assert.ok(gemini.SUPPORTED_MODELS.includes('gemini-2.5-pro'));
-      assert.ok(gemini.SUPPORTED_MODELS.includes('gemini-2.5-flash'));
-      assert.ok(gemini.SUPPORTED_MODELS.includes('gemini-1.5-pro'));
-      assert.ok(gemini.SUPPORTED_MODELS.includes('gemini-1.5-flash'));
-      assert.ok(gemini.SUPPORTED_MODELS.includes('gemini-2.0-flash'));
+      // Models come from the provider's live list (GET /api/ai/models); the
+      // only names in code are each provider's configurable default.
+      const openai = new OpenAIProvider({ model: 'gpt-4o' });
+      assert.equal(openai.model, 'gpt-4o');
+      assert.deepEqual(openai.SUPPORTED_MODELS, []);
+      const gemini = new GeminiProvider({ model: 'gemini-2.5-pro' });
+      assert.equal(gemini.model, 'gemini-2.5-pro');
+      assert.ok(new GeminiProvider({}).model, 'falls back to the catalog default');
     });
 
     it('8. Dual Reasoning Orchestrator synthesizes proposals from OpenAI and Gemini', async () => {

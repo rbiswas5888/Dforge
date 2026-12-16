@@ -1,14 +1,42 @@
 /**
  * DesignForge AI - Google Gemini API Provider Adapter
- * Supports Gemini 1.5 Pro/Flash and 2.0 with tool declarations and structured outputs
+ * Gemini 2.x models with function declarations, through the local AI gateway
  */
 
 import { BaseProvider } from './provider-base.js';
-import { DESIGN_TOOLS_SCHEMA, ProviderError, CancellationError } from '../types.js';
+import { DESIGN_TOOLS_SCHEMA, ProviderError, explainProviderError, CancellationError, toolCallToOperation } from '../types.js';
+import { getHostedProvider } from '../provider_catalog.js';
+
+/**
+ * Gemini function declarations accept only an OpenAPI subset of JSON Schema:
+ * drop keys it rejects (additionalProperties, pattern) and collapse union
+ * types such as ['string', 'number'] to their first member.
+ */
+export function toGeminiSchema(schema) {
+  if (Array.isArray(schema)) return schema.map(toGeminiSchema);
+  if (!schema || typeof schema !== 'object') return schema;
+  const out = {};
+  for (const [key, value] of Object.entries(schema)) {
+    if (key === 'additionalProperties' || key === 'pattern' || key === '$schema') continue;
+    if (key === 'type' && Array.isArray(value)) { out.type = value[0]; continue; }
+    if (key === 'properties' && value && typeof value === 'object') {
+      out.properties = Object.fromEntries(Object.entries(value).map(([k, v]) => [k, toGeminiSchema(v)]));
+      continue;
+    }
+    out[key] = (value && typeof value === 'object') ? toGeminiSchema(value) : value;
+  }
+  return out;
+}
+
+const CATALOG = getHostedProvider('gemini');
 
 export class GeminiProvider extends BaseProvider {
+  static defaultEndpoint() {
+    return CATALOG.upstream;
+  }
+
   static get SUPPORTED_MODELS() {
-    return ['gemini-2.5-pro', 'gemini-2.5-flash', 'gemini-1.5-pro', 'gemini-1.5-flash', 'gemini-2.0-flash'];
+    return CATALOG.models.map(m => m.id);
   }
 
   get SUPPORTED_MODELS() {
@@ -18,46 +46,72 @@ export class GeminiProvider extends BaseProvider {
   constructor(config = {}) {
     super({
       name: 'gemini',
-      model: config.model || 'gemini-2.5-flash',
-      endpoint: 'https://generativelanguage.googleapis.com/v1beta',
-      temperature: config.temperature !== undefined ? config.temperature : 0.2,
+      model: config.model || CATALOG.defaultModel,
       ...config
     });
+    this.label = CATALOG.label;
+    this.temperature = config.temperature !== undefined ? config.temperature : 0.2;
+    // Requests go through the local gateway, which attaches the key from
+    // .env.local (GEMINI_API_KEY) or the one typed into Settings.
+    this.gateway = config.gateway || '/api/llm/gemini';
+    this.endpoint = config.endpoint || '';
+    this.serverKey = false;
+  }
+
+  setEndpoint(value) {
+    this.endpoint = value || '';
+  }
+
+  get isConfigured() {
+    if (this.catalog?.requiresEndpoint) return Boolean(this.connected || this.serverEndpoint);
+    return Boolean(this.connected || this.serverKey);
+  }
+
+
+  async readError(response) {
+    const text = await response.text().catch(() => '');
+    try {
+      const data = JSON.parse(text);
+      return data.error?.message || data.error || text || response.statusText;
+    } catch {
+      return text || response.statusText;
+    }
+  }
+
+  async listModels() {
+    const response = await fetch(`${this.gateway}/models?pageSize=200`, { headers: this.headers() });
+    if (!response.ok) throw Object.assign(new Error(await this.readError(response)), { status: response.status });
+    const data = await response.json();
+    return (data.models || [])
+      .filter(m => !m.supportedGenerationMethods || m.supportedGenerationMethods.includes('generateContent'))
+      .map(m => String(m.name || '').replace(/^models\//, ''))
+      .filter(Boolean);
   }
 
   async testConnection() {
-    if (!this.apiKey) {
-      return { success: false, message: 'Gemini API key is required.' };
-    }
     try {
-      const res = await fetch(`${this.endpoint}/models/${this.model}?key=${this.apiKey}`);
-      if (res.ok) {
-        return { success: true, message: `Connected to Gemini (${this.model}) successfully.` };
-      }
-      return { success: false, message: `Server error: ${res.statusText}` };
+      const models = await this.listModels();
+      return { success: true, message: `Connected to Gemini — ${models.length} model(s) available. The key works; generating also needs credit on the account, which this test does not use.` };
     } catch (err) {
-      return { success: false, message: `Connection test failed: ${err.message}` };
+      return { success: false, message: explainProviderError(err.message, 'gemini', err.status).message };
     }
   }
 
   async generate(prompt, context, options = {}) {
     const { signal, onProgress } = options;
+    this.lastUsage = null;
     this.checkSignal(signal);
-
-    if (!this.apiKey) {
-      throw new ProviderError('Gemini API key is not configured.', 'gemini', 401);
-    }
 
     if (onProgress) onProgress({ step: 1, total: 3, message: `Contacting Gemini API (${this.model})...` });
 
     // Format Gemini function declarations
-    const functionDeclarations = DESIGN_TOOLS_SCHEMA.map(t => ({
+    const functionDeclarations = (options.tools || DESIGN_TOOLS_SCHEMA).map(t => ({
       name: t.name,
       description: t.description,
-      parameters: t.parameters
+      parameters: toGeminiSchema(t.parameters)
     }));
 
-    const url = `${this.endpoint}/models/${this.model}:generateContent?key=${this.apiKey}`;
+    const url = `${this.gateway}/models/${encodeURIComponent(this.model)}:generateContent`;
 
     const requestBody = {
       contents: [
@@ -69,9 +123,19 @@ export class GeminiProvider extends BaseProvider {
 Document Context:
 ${JSON.stringify(context, null, 2)}
 
+${options.designSystemBrief || ''}
+
 User Request: "${prompt}"
 
-Produce structured design operations by calling available tools.`
+Produce structured design operations by calling available tools: InsertComponent for UI components from the design systems above, CreateNode for layout frames and text (bind project tokens with tokenBindings).
+
+Multi-screen journey rules (apply when the request describes multiple screens or a user flow):
+- Call CreatePage for each screen before its CreateNode calls. Assign short 'id' values (e.g. "login", "home").
+- Tag every CreateNode/InsertComponent with 'pageId' matching its screen's CreatePage id.
+- After all screens, call CreatePrototypeConnection to wire navigation:
+  sourceNodeId: id of the button, targetPageId: the destination's CreatePage id, trigger: "click", action: "navigate".
+- Set isFlowStart: true on the first CreatePage with a descriptive flowName.
+- Use semantic screen names: "Login", "Dashboard", "Profile" — never "Screen 1".`
             }
           ]
         }
@@ -82,15 +146,15 @@ Produce structured design operations by calling available tools.`
     try {
       const response = await fetch(url, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: this.headers(),
         body: JSON.stringify(requestBody),
         signal
       });
 
       if (!response.ok) {
-        const txt = await response.text();
-        throw new ProviderError(txt || response.statusText, 'gemini', response.status);
+        throw new ProviderError(await this.readError(response), 'gemini', response.status);
       }
+      this.noteUsage(response);
 
       this.checkSignal(signal);
       if (onProgress) onProgress({ step: 2, total: 3, message: 'Processing Gemini response...' });
@@ -107,10 +171,7 @@ Produce structured design operations by calling available tools.`
           explanation += part.text;
         }
         if (part.functionCall) {
-          operations.push({
-            type: part.functionCall.name,
-            ...part.functionCall.args
-          });
+          operations.push(toolCallToOperation(part.functionCall.name, part.functionCall.args || {}));
         }
       }
 

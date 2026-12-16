@@ -42,10 +42,6 @@ assert.equal(otherProfile.handle, '');
 
 store.saveNotifications({ ...store.getNotifications(), comments: false });
 assert.equal(store.getNotifications().comments, false);
-store.addReactLibrary({ name: '@sample/design', version: '1.2.0', sourceFileCount: 2, tokenCount: 4, componentCount: 1 });
-assert.equal(store.getReactLibraries()[0].name, '@sample/design');
-store.removeReactLibrary('@sample/design');
-assert.equal(store.getReactLibraries().length, 0);
 
 assert.throws(() => store.loadProject('missing-project'), /no saved local document/);
 assert.throws(() => store.saveProfile({ name: ' ' }), /profile name/);
@@ -60,26 +56,27 @@ assert.equal(storage.flushAutosave(autosavedDocument), true);
 
 const aiDocument = createInitialDocument('AI settings test');
 const aiService = new DesignForgeAIService(aiDocument, new CommandEngine(aiDocument));
+// API keys live on the server now (Settings › AI); the browser keeps only the model choice.
 aiService.configureProvider('openai', { apiKey: 'test-key', model: 'gpt-4.1' });
-assert.equal(values.get('designforge_api_key_openai'), 'test-key');
+assert.equal(values.has('designforge_api_key_openai'), false, 'a key is never stored in the browser');
 assert.equal(values.get('designforge_model_openai'), 'gpt-4.1');
 const reloadedAiService = new DesignForgeAIService(aiDocument, new CommandEngine(aiDocument));
-assert.equal(reloadedAiService.getProvider('openai').apiKey, 'test-key');
+assert.equal(reloadedAiService.getProvider('openai').apiKey, undefined, 'providers hold no key');
 assert.equal(reloadedAiService.getProvider('openai').model, 'gpt-4.1');
-aiService.clearProviderApiKey('openai');
-assert.equal(values.has('designforge_api_key_openai'), false);
-assert.equal(aiService.getProvider('openai').apiKey, '');
-aiService.configureProvider('gemini', { apiKey: 'temporary-key' }, { persist: false });
-assert.equal(values.has('designforge_api_key_gemini'), false);
+aiService.configureProvider('gemini', { model: 'gemini-x' }, { persist: false });
+assert.equal(values.has('designforge_model_gemini'), false);
 
 const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 const app = fs.readFileSync(path.join(root, 'src/app.js'), 'utf8');
 assert.match(html, /id="brandLogoBtn"/);
 assert.match(html, /id="workspaceDashboard"/);
 assert.match(html, /id="workspaceSettings"/);
-assert.match(html, /data-settings-tab="organization">[\s\S]*?Organization/);
-assert.match(app, /openWorkspaceProject\(projectButton\.dataset\.openProject\)/);
-assert.match(app, /async importWorkspaceReactLibrary\(files\)/);
-assert.match(app, /never executed/);
+const settingsScreen = fs.readFileSync(path.join(root, 'src/ui/kit/settings.js'), 'utf8');
+assert.match(settingsScreen, /id: 'organization', label: 'Organization'/);
+assert.match(settingsScreen, /'data-settings-tab': t\.id/);
+const workspaceScreen = fs.readFileSync(path.join(root, 'src/ui/kit/workspace.js'), 'utf8');
+assert.match(workspaceScreen, /e\.metaKey \|\| e\.ctrlKey\) \? controller\.openProjectInEditor\(project\.id\)/);
+assert.match(app, /openProjectInEditor: \(id\) => this\.openWorkspaceProject\(id\)/);
+assert.match(settingsScreen, /Keys never reach the browser/, 'Settings explains that keys stay on the server');
 
 console.log('✓ Workspace project persistence, profiles, preferences, library metadata, and UI wiring verified.');

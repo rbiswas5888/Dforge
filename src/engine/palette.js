@@ -28,6 +28,7 @@ export class CommandPaletteEngine {
       { id: 'tool_hand', title: 'Hand / Pan Canvas', category: 'Tool', icon: 'Hand', shortcut: 'H / Space', action: () => this.app.setHandMode(true) }
     ];
     items.push(...tools);
+    items.push(...(this.app.extraPaletteCommands || []));
 
     // 2. Editor Actions
     const actions = [
@@ -105,9 +106,9 @@ export class CommandPaletteEngine {
     const q = query.toLowerCase().trim();
     return items
       .filter(item => {
-        const titleMatch = item.title.toLowerCase().includes(q);
-        const catMatch = item.category.toLowerCase().includes(q);
-        const shortcutMatch = item.shortcut.toLowerCase().includes(q);
+        const titleMatch = String(item.title || '').toLowerCase().includes(q);
+        const catMatch = String(item.category || '').toLowerCase().includes(q);
+        const shortcutMatch = String(item.shortcut || '').toLowerCase().includes(q);
         return titleMatch || catMatch || shortcutMatch;
       })
       .slice(0, 15);

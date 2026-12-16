@@ -26,10 +26,26 @@ export class AIEngine {
 
   setRegistry(registry) {
     this.service.setRegistry(registry);
+    this.dfirBridge.registry = registry;
   }
 
+  /** Re-targets the AI pipeline when another document is opened. */
+  setDocument(document, commandEngine, registry) {
+    this.engine = commandEngine;
+    this.service.setDocument(document, commandEngine, registry);
+    this.dfirBridge.doc = document;
+    this.dfirBridge.engine = commandEngine;
+    this.dfirBridge.registry = registry;
+  }
+
+  /** Every design system available to the project (for UI and tests). */
+  getDesignSystemContext() {
+    return this.service.getDesignSystemContext();
+  }
+
+  /** Saves a key for the active provider on the server (tested and encrypted there). */
   setApiKey(key) {
-    this.service.configureProvider(this.service.activeProviderName, { apiKey: key });
+    return this.service.connect.saveKey({ provider: this.service.activeProviderName, key });
   }
 
   setProvider(providerName) {
@@ -63,30 +79,6 @@ export class AIEngine {
 
   executePlan(plan, userApproved = true) {
     return this.service.applyPlan(plan, userApproved);
-  }
-
-  /**
-   * Generates a validated DFIR design document via DF-UX Intelligence backend or local synthesis.
-   */
-  async generateDfir(prompt, options = {}) {
-    try {
-      const res = await fetch('/api/v1/generate/dfir', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ prompt, options })
-      });
-      if (res.ok) {
-        const data = await res.json();
-        if (data.success && data.dfir) {
-          return data;
-        }
-      }
-    } catch (err) {
-      console.warn('DF-UX backend unreachable, falling back to local synthesis:', err);
-    }
-    // Fallback: Use local design plan generator
-    const plan = await this.generateDesignPlan(prompt);
-    return { success: true, plan, isLegacyPlan: true };
   }
 
   /**

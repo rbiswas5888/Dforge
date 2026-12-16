@@ -16,23 +16,25 @@ const htmlContent = fs.readFileSync(htmlPath, 'utf8');
 
 console.log('  ✓ 1. Validating Primary Shell Components in index.html...');
 assert(htmlContent.includes('class="top-bar global-command-bar"'), 'Must have .global-command-bar top application bar');
-assert(htmlContent.includes('id="axiomModeRail"'), 'Must have #axiomModeRail vertical navigation rail');
-assert(htmlContent.includes('id="pageSelectorHeader"'), 'Must have #pageSelectorHeader for rapid page switching');
-assert(htmlContent.includes('id="btnPageSelectorMenu"'), 'Must have #btnPageSelectorMenu dropdown trigger');
-assert(htmlContent.includes('id="btnQuickAddPage"'), 'Must have #btnQuickAddPage quick add button');
+// One entry point per action: the bottom mode rail and the page-selector
+// header duplicated the top-bar modes, the Comment/AI tools and the Pages tab.
+assert(!htmlContent.includes('id="axiomModeRail"'), 'Duplicate mode rail must stay removed (top-bar modes are the single switcher)');
+assert(!htmlContent.includes('id="pageSelectorHeader"'), 'Duplicate page selector must stay removed (Pages tab is the single entry)');
+assert(htmlContent.includes('data-tab="pages"'), 'Pages tab must exist');
 assert(htmlContent.includes('id="axiomBottomDrawer"'), 'Must have #axiomBottomDrawer collapsible drawer');
 assert(htmlContent.includes('id="axiomStatusBar"'), 'Must have #axiomStatusBar 28px bottom status bar');
-assert(htmlContent.includes('id="modalMobilePreviewQr"'), 'Must have #modalMobilePreviewQr live preview modal');
+// The mobile live preview (QR) dialog is in the UI kit: src/ui/kit/editor-dialogs.js.
+const editorDialogsJs = fs.readFileSync(path.join(path.dirname(htmlPath), 'src', 'ui', 'kit', 'editor-dialogs.js'), 'utf8');
+assert(editorDialogsJs.includes("id: 'modalMobilePreviewQr'"), 'Must have the #modalMobilePreviewQr live preview dialog');
 
-// Check Mode Rail 6 core modes
-console.log('  ✓ 2. Validating Axiom 6-Mode Rail modes...');
-const requiredModes = ['design', 'prototype', 'system', 'dev', 'comments', 'ai'];
-requiredModes.forEach(mode => {
-  assert(
-    htmlContent.includes(`data-mode="${mode}"`),
-    `Mode rail must include button for mode: "${mode}"`
-  );
-});
+// Every workspace mode is still reachable exactly once in the chrome
+console.log('  ✓ 2. Validating single entry points for modes, comments and AI...');
+for (const mode of ['design', 'design-system', 'code']) {
+  assert(htmlContent.includes(`class="mode-tab${mode === 'design' ? ' active' : ''}" data-mode="${mode}"`), `Top bar must switch to mode "${mode}"`);
+}
+assert(htmlContent.includes('data-mode="prototype" title="Prototyping & Flow'), 'Prototype is reached from the right-panel tab');
+assert((htmlContent.match(/data-tool="comment"/g) || []).length === 1, 'One comment tool');
+assert((htmlContent.match(/data-tool="ai"/g) || []).length === 1, 'One AI entry point in the tool dock');
 
 // Check Bottom Drawer 6 functional tabs
 console.log('  ✓ 3. Validating Axiom Bottom Drawer tabs...');
@@ -59,9 +61,8 @@ const cssContent = fs.readFileSync(cssPath, 'utf8');
 
 // Section 3 & 8 Tokens
 assert(cssContent.includes('--command-bar-height: 48px;'), 'Must specify 48px command bar height');
-assert(cssContent.includes('--mode-rail-width: 48px;'), 'Must specify 48px mode rail width');
 assert(cssContent.includes('--navigator-width: 272px;'), 'Must specify 272px navigator width');
-assert(cssContent.includes('--inspector-width: 312px;'), 'Must specify 312px inspector width');
+assert(cssContent.includes('--inspector-width: 344px;'), 'Must specify 344px inspector width');
 assert(cssContent.includes('--status-bar-height: 28px;'), 'Must specify 28px status bar height');
 
 // Palette tokens

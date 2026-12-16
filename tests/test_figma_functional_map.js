@@ -306,7 +306,10 @@ assert.ok(
   appSource.includes("document.querySelectorAll('.navigator-tabs .sidebar-tab-btn')"),
   'Navigator tab behavior must not capture unrelated sidebar tabs'
 );
-assert.ok(appSource.includes('this.escapeAttr(c.text || \'Review note\')'), 'Comments drawer must render the stored comment text');
+// The comments drawer and panel are rendered by ui/comment_threads.js from the stored thread messages.
+const commentSource = fs.readFileSync(new URL('../src/ui/comment_threads.js', import.meta.url), 'utf8');
+assert.ok(appSource.includes('this.renderCommentsPanel?.()'), 'Comments drawer must be rendered from the comment threads module');
+assert.ok(commentSource.includes('escapeHtml(first.text)') && commentSource.includes('escapeHtml(message.text)'), 'Comments drawer must render the stored comment text, escaped');
 const appUtilities = Object.create(DesignForgeApp.prototype);
 assert.strictEqual(appUtilities.escapeAttr(`"><script>&'`), '&quot;&gt;&lt;script&gt;&amp;&#39;');
 console.log('   ✓ Navigator tabs are scoped and the comments drawer uses the stored comment model.');

@@ -20,16 +20,90 @@ import {
   DESIGN_SYSTEM_STARTERS,
   generateDSId
 } from './types.js';
+import { exportRegistryToDtcg, importDtcgTree, compositeToStyleProperties } from './dtcg.js';
+
+/** Registry methods that change the design system, with their undo labels. */
+const MUTATORS = {
+  addToken: 'Add Token', updateToken: 'Edit Token', deleteToken: 'Delete Token',
+  addVariable: 'Add Variable', updateVariable: 'Edit Variable', deleteVariable: 'Delete Variable',
+  registerComponent: 'Add Component', updateComponent: 'Edit Component',
+  addStyle: 'Add Style', updateStyle: 'Edit Style', deleteStyle: 'Delete Style',
+  importFromDTCG: 'Import Tokens', initializeWithStarter: 'Create Design System',
+  setActiveMode: 'Switch Mode', publishRelease: 'Publish Design System'
+};
+
+const PAINT_KEYS = ['fills', 'strokes', 'shadows'];
+const norm = v => String(v ?? '').trim().toLowerCase();
+/** "Brand / Primary", "brand.primary" and "Brand/Primary" name the same token (DTCG paths use dots). */
+const tokenKey = v => norm(v).replace(/\s*[/.]\s*/g, '/').replace(/\s+/g, ' ');
+
+/** Every colour slot of a layer bound to a token: fills, strokes, shadows, gradient stops, text. */
+function forEachBoundPaint(node, visit) {
+  for (const key of PAINT_KEYS) {
+    (node.style?.[key] || []).forEach((paint, i) => {
+      if (!paint) return;
+      const id = paint.tokenId || paint.colorTokenId;
+      if (id) visit({ tokenId: id, holder: paint, property: `style.${key}.${i}.color` });
+      (paint.stops || []).forEach((stop, j) => {
+        if (stop?.tokenId) visit({ tokenId: stop.tokenId, holder: stop, property: `style.${key}.${i}.stops.${j}.color` });
+      });
+    });
+  }
+  const textToken = node.text?.tokenId || node.text?.colorTokenId;
+  if (textToken) visit({ tokenId: textToken, holder: node.text, property: 'text.color' });
+}
 
 export class DesignSystemRegistry {
-  constructor(documentModel = null, storageEngine = null) {
+  constructor(documentModel = null, storageEngine = null, engine = null) {
     this.doc = documentModel;
     this.storage = storageEngine;
+    /** When set, every change is one undoable engine transaction (and reaches autosave and collaborators). */
+    this.engine = engine;
     this.system = this.loadOrCreateSystem();
+    for (const [name, label] of Object.entries(MUTATORS)) {
+      const raw = this[name];
+      this[name] = (...args) => this.mutate(label, () => raw.apply(this, args));
+    }
+  }
+
+  /** Run a change: undoable when an engine is attached; doc.tokens is rebuilt afterwards. */
+  mutate(label, change) {
+    const run = () => {
+      this.reconcileFromDoc();
+      const result = change();
+      this.syncDocTokensArray();
+      return result;
+    };
+    return this.engine?.transact ? this.engine.transact(label, run) : run();
+  }
+
+  /**
+   * doc.tokens is also written by token modes, AI operations and patches.
+   * Pull its new tokens and current values (and per-mode values) in, so the
+   * registry never overwrites them.
+   */
+  reconcileFromDoc() {
+    if (!this.doc?.tokens) return;
+    this.migrateLegacyDocTokens(this.system);
+    for (const group of this.doc.tokens) {
+      for (const t of group.tokens || []) {
+        const tok = this.system.tokens[t.id];
+        if (!tok) continue;
+        if (t.value !== undefined && !tok.refId && !Object.keys(tok.modeOverrides || {}).length && t.value !== tok.value) tok.value = t.value;
+        if (t.valuesByMode) tok.valuesByMode = { ...t.valuesByMode };
+      }
+    }
   }
 
   getAllTokens() {
+    this.reconcileFromDoc();
     return Object.values(this.system.tokens || {});
+  }
+
+  /** The token with this name (case-insensitive), optionally in a category. */
+  findTokenByName(name, category = null) {
+    const n = tokenKey(name);
+    return Object.values(this.system.tokens || {}).find(t => tokenKey(t.name) === n && (!category || t.category === category)) || null;
   }
 
   getAllVariables() {
@@ -227,6 +301,9 @@ export class DesignSystemRegistry {
   // --- Tokens CRUD ---
 
   addToken(category, name, value, options = {}) {
+    // Names are unique: adding an existing name updates that token.
+    const existing = this.findTokenByName(name, category);
+    if (existing) return this.updateToken(existing.id, { value, ...options, id: existing.id });
     const token = createToken(category, name, value, options);
     this.system.tokens[token.id] = token;
     this.system.updatedAt = new Date().toISOString();
@@ -238,6 +315,10 @@ export class DesignSystemRegistry {
     this.syncDocTokensArray();
     this.persist();
     return token;
+  }
+
+  registerToken(name, value, category = 'color', type = 'color', tier = 'semantic', scopes = ['all']) {
+    return this.addToken(category, name, value, { type, tier, scopes });
   }
 
   updateToken(id, updates = {}) {
@@ -258,6 +339,12 @@ export class DesignSystemRegistry {
         v.value = updates.value;
         v.updatedAt = token.updatedAt;
       }
+    }
+    if (updates.value !== undefined) {
+      // The value shown in the active token mode follows the edit.
+      const activeMode = this.doc?.tokenModes?.active;
+      if (activeMode && token.valuesByMode) token.valuesByMode[activeMode] = updates.value;
+      this.applyTokenToLayers(id);
     }
 
     this.syncDocTokensArray();
@@ -383,35 +470,66 @@ export class DesignSystemRegistry {
 
   // --- DTCG (Design Tokens Community Group) Interoperability ---
 
+  /** W3C DTCG 2025.10 tree (aliases kept as {path}; modes and composites included). */
   exportToDTCG() {
-    return exportToDTCGFormat(this);
+    return exportRegistryToDtcg(this);
   }
 
+  /**
+   * Imports a DTCG tree (2025.10 or the older draft). Plain values become
+   * tokens; composites (typography, shadow, gradient, border, transition)
+   * become styles, so nothing in the file is dropped. Aliases stay linked.
+   * The import report is kept on `lastDtcgImport`.
+   */
   importFromDTCG(dtcgJson) {
-    const tokens = importFromDTCGFormat(dtcgJson);
+    if (typeof dtcgJson === 'string') dtcgJson = JSON.parse(dtcgJson);
+    const result = importDtcgTree(dtcgJson);
     const added = [];
-    for (const t of tokens) {
-      this.system.tokens[t.id] = t;
-      this.syncToAsset(this.system, 'token', t.name, t.id, t.category);
-      added.push(t);
-    }
-    if (dtcgJson?.styles) {
-      for (const [name, def] of Object.entries(dtcgJson.styles)) {
-        const ext = def.$extensions?.['com.designforge'] || {};
-        const style = createStyleDef(
-          name,
-          ext.category || def.$type || STYLE_CATEGORIES.COLOR,
-          ext.properties || (typeof def.$value === 'object' ? def.$value : { value: def.$value }),
-          {
-            id: ext.id,
-            description: def.$description || '',
-            codeSyntax: ext.codeSyntax,
-            modeOverrides: ext.modeOverrides
-          }
-        );
-        this.addStyle(style);
+    const idByPath = new Map();
+    for (const t of result.tokens) {
+      // Same name = same token: update it in place so bindings keep working.
+      const existing = this.findTokenByName(t.name);
+      const patch = {
+        value: t.value,
+        type: t.category,
+        description: t.description || existing?.description || '',
+        ...(t.valuesByMode ? { valuesByMode: t.valuesByMode } : {}),
+        ...(t.codeSyntax ? { codeSyntax: t.codeSyntax } : {}),
+        ...(t.scopes ? { scopes: t.scopes } : {}),
+        ...(t.deprecated ? { deprecated: true } : {}),
+        dtcgType: t.type
+      };
+      if (existing) {
+        Object.assign(existing, patch, { updatedAt: new Date().toISOString() });
+        this.applyTokenToLayers(existing.id);
+        added.push(existing);
+        idByPath.set(t.path, existing.id);
+        continue;
       }
+      const token = createToken(t.category, t.name, t.value, { description: t.description, tier: t.tier });
+      Object.assign(token, patch);
+      this.system.tokens[token.id] = token;
+      this.syncToAsset(this.system, 'token', token.name, token.id, token.category);
+      added.push(token);
+      idByPath.set(t.path, token.id);
     }
+    // Second pass: keep aliases as live references.
+    for (const t of result.tokens) {
+      if (!t.aliasOf) continue;
+      const token = this.system.tokens[idByPath.get(t.path)];
+      const refId = idByPath.get(t.aliasOf) || this.findTokenByName(t.aliasOf)?.id;
+      if (token && refId) Object.assign(token, { isSemantic: true, refId, tier: 'semantic' });
+    }
+    for (const s of result.styles) {
+      const ext = s.extensions || {};
+      const name = String(s.path).replace(/^styles\./, '');
+      const properties = ext.properties || compositeToStyleProperties(s.type, s.value);
+      const category = ext.category || (s.type === 'typography' ? STYLE_CATEGORIES.TYPOGRAPHY : s.type === 'shadow' ? STYLE_CATEGORIES.EFFECT : s.type);
+      const style = createStyleDef(name, category, properties, { id: ext.id, description: s.description || '' });
+      style.dtcgType = s.type;
+      this.addStyle(style);
+    }
+    this.lastDtcgImport = { ...result.report, errors: result.errors, warnings: result.warnings };
     this.system.updatedAt = new Date().toISOString();
     this.syncDocTokensArray();
     this.persist();
@@ -549,18 +667,18 @@ export class DesignSystemRegistry {
 
   // --- Dependency Graph Helpers ---
 
+  /** Layers that use a token: explicit property bindings and token-bound fills, strokes, shadows and text. */
   findTokenDependents(tokenId) {
     const deps = [];
     if (!this.doc || !this.doc.pages) return deps;
     for (const page of this.doc.pages) {
       for (const [nodeId, node] of Object.entries(page.nodes || {})) {
-        if (node.tokenBindings) {
-          for (const [prop, bindingTokId] of Object.entries(node.tokenBindings)) {
-            if (bindingTokId === tokenId) {
-              deps.push({ nodeId, nodeName: node.name, pageId: page.id, property: prop });
-            }
-          }
+        for (const [prop, bindingTokId] of Object.entries(node.tokenBindings || {})) {
+          if (bindingTokId === tokenId) deps.push({ nodeId, nodeName: node.name, pageId: page.id, property: prop });
         }
+        forEachBoundPaint(node, ({ tokenId: id, property }) => {
+          if (id === tokenId) deps.push({ nodeId, nodeName: node.name, pageId: page.id, property });
+        });
       }
     }
     return deps;
@@ -568,21 +686,59 @@ export class DesignSystemRegistry {
 
   rebindDependents(oldTokenId, newTokenId) {
     if (!this.doc || !this.doc.pages) return;
+    const next = this.system.tokens[newTokenId];
     for (const page of this.doc.pages) {
       for (const node of Object.values(page.nodes || {})) {
-        if (node.tokenBindings) {
-          for (const [prop, bindingTokId] of Object.entries(node.tokenBindings)) {
-            if (bindingTokId === oldTokenId) {
-              node.tokenBindings[prop] = newTokenId;
-            }
+        for (const [prop, bindingTokId] of Object.entries(node.tokenBindings || {})) {
+          if (bindingTokId === oldTokenId) node.tokenBindings[prop] = newTokenId;
+        }
+        forEachBoundPaint(node, ({ tokenId, holder }) => {
+          if (tokenId !== oldTokenId) return;
+          if ('colorTokenId' in holder) holder.colorTokenId = newTokenId;
+          if ('tokenId' in holder) holder.tokenId = newTokenId;
+          if (next) { holder.tokenName = next.name; holder.color = this.getResolvedTokenValue(newTokenId); }
+        });
+      }
+    }
+    this.applyTokenToLayers(newTokenId);
+  }
+
+  /** Write a token's current value into every layer bound to it. Returns the number of changes. */
+  applyTokenToLayers(tokenId) {
+    const value = this.getResolvedTokenValue(tokenId);
+    if (value === null || value === undefined || !this.doc?.pages) return 0;
+    let changed = 0;
+    for (const page of this.doc.pages) {
+      for (const node of Object.values(page.nodes || {})) {
+        forEachBoundPaint(node, ({ tokenId: id, holder }) => {
+          if (id === tokenId && typeof value === 'string' && holder.color !== value) { holder.color = value; changed++; }
+        });
+        for (const [path, id] of Object.entries(node.tokenBindings || {})) {
+          if (id !== tokenId) continue;
+          const keys = path.split('.');
+          let target = node;
+          for (const k of keys.slice(0, -1)) { target = target?.[k]; if (target == null) break; }
+          const last = keys[keys.length - 1];
+          if (target && typeof target === 'object' && target[last] !== value) {
+            const numeric = typeof target[last] === 'number' ? parseFloat(value) : NaN;
+            target[last] = Number.isFinite(numeric) ? numeric : value;
+            changed++;
           }
         }
       }
     }
+    return changed;
   }
 
   syncDocTokensArray() {
     if (!this.doc) return;
+    // Keep what other features store on doc.tokens entries (per-mode values, descriptions…).
+    const previous = new Map();
+    const previousGroups = new Map();
+    for (const group of this.doc.tokens || []) {
+      previousGroups.set(group.id, group);
+      for (const t of group.tokens || []) previous.set(t.id, t);
+    }
     const collectionsMap = new Map();
 
     for (const t of Object.values(this.system.tokens)) {
@@ -590,17 +746,21 @@ export class DesignSystemRegistry {
       if (!collectionsMap.has(colId)) {
         const colDef = this.system.collections.find(c => c.id === colId);
         collectionsMap.set(colId, {
+          ...(previousGroups.get(colId) || {}),
           id: colId,
-          name: colDef ? colDef.name : 'General Tokens',
+          name: colDef ? colDef.name : (previousGroups.get(colId)?.name || 'General Tokens'),
           tokens: []
         });
       }
-      collectionsMap.get(colId).tokens.push({
+      const entry = {
+        ...(previous.get(t.id) || {}),
         id: t.id,
         name: t.name,
         type: t.type,
         value: this.getResolvedTokenValue(t.id)
-      });
+      };
+      if (t.valuesByMode) entry.valuesByMode = { ...t.valuesByMode };
+      collectionsMap.get(colId).tokens.push(entry);
     }
 
     this.doc.tokens = Array.from(collectionsMap.values());

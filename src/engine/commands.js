@@ -4,25 +4,88 @@
  */
 
 import { createNode, generateId } from './document.js';
+import { computeWorldBounds } from './layout.js';
+import { replayRemoteEdits } from './remote_edits.js';
+import {
+  syncComponents, linkCopy, indexNodes, createComponent, detachInstance as detachInstanceIn,
+  resetOverrides as resetOverridesIn,
+  convertToSlot as convertToSlotIn, wrapInSlot as wrapInSlotIn, removeSlot as removeSlotIn, insertIntoSlot as insertIntoSlotIn, reorderInSlot as reorderInSlotIn, normalizeSlot
+} from './components.js';
+
+/** Set doc[key] to `value`, keeping the existing object or array (others hold references to it). */
+function restoreInPlace(doc, key, value) {
+  const current = doc[key];
+  if (value === null || value === undefined) { delete doc[key]; return; }
+  if (Array.isArray(current) && Array.isArray(value)) { current.splice(0, current.length, ...value); return; }
+  if (current && typeof current === 'object' && !Array.isArray(current) && typeof value === 'object' && !Array.isArray(value)) {
+    for (const k of Object.keys(current)) delete current[k];
+    Object.assign(current, value);
+    return;
+  }
+  doc[key] = value;
+}
 
 export class CommandEngine {
   constructor(document, activePageId) {
     this.doc = document;
-    this.activePageId = activePageId || (document.pages[0]?.id ?? null);
+    this.activePageId = activePageId
+      || (document.pages.some(p => p.id === document.activePageId) ? document.activePageId : null)
+      || (document.pages[0]?.id ?? null);
     this.undoStack = [];
     this.redoStack = [];
     this.listeners = new Set();
     this.selectedIds = new Set();
     this.maxHistory = 100;
+    // Collaborators' changes, kept so undo/redo can put them back (remote_edits.js).
+    this.historySeq = 0;
+    this.remoteEdits = [];
+  }
+
+  /** Marks a history step with when it was made, relative to remote edits. */
+  stampHistory(command) {
+    if (command && typeof command === 'object') command.seq = ++this.historySeq;
+    return command;
+  }
+
+  /**
+   * Records a collaborator's changes (from describeDocPatch) so a later undo
+   * or redo of an older step of yours does not reverse them.
+   */
+  recordRemoteEdits(edits) {
+    if (!edits?.length) return;
+    for (const edit of edits) this.remoteEdits.push({ ...edit, seq: ++this.historySeq });
+    // Only edits newer than the oldest step still in history can matter.
+    const steps = [...this.undoStack, ...this.redoStack];
+    const oldest = steps.length ? Math.min(...steps.map(c => c?.seq || 0)) : Infinity;
+    this.remoteEdits = this.remoteEdits.filter(e => e.seq > oldest).slice(-5000);
+  }
+
+  /** After undo/redo of `command`: put back collaborators' later changes. */
+  replayRemoteEditsSince(command) {
+    const since = command?.seq || 0;
+    const later = this.remoteEdits.filter(e => e.seq > since);
+    if (!later.length) return;
+    replayRemoteEdits(this.doc, later);
+    if (!this.doc.pages.some(p => p.id === this.activePageId)) this.activePageId = this.doc.pages[0]?.id;
+    const page = this.getActivePage();
+    this.selectedIds = new Set([...this.selectedIds].filter(id => page?.nodes[id]));
   }
 
   getActivePage() {
     return this.doc.pages.find(p => p.id === this.activePageId) || this.doc.pages[0];
   }
 
+  // Resolves a page by the id it had when a command was created, so undo/redo
+  // always operate on the page the edit actually happened on — even if the
+  // user has since switched to a different page.
+  getPageById(pageId) {
+    return this.doc.pages.find(p => p.id === pageId) || this.doc.pages[0];
+  }
+
   setActivePage(pageId) {
     if (this.doc.pages.some(p => p.id === pageId)) {
       this.activePageId = pageId;
+      this.doc.activePageId = pageId; // reopening the file returns to this page
       this.selectedIds.clear();
       this.notify('page-change');
     }
@@ -83,8 +146,11 @@ export class CommandEngine {
    */
   execute(command) {
     const inverse = command.execute(this);
+    // Inside transact() the transaction's snapshot is the undo step, and it notifies once at the end.
+    if (this._txDepth) return true;
+    syncComponents(this.doc);
     if (inverse) {
-      this.undoStack.push(inverse);
+      this.undoStack.push(this.stampHistory(inverse));
       this.redoStack = []; // Clear redo stack on new action
       if (this.undoStack.length > this.maxHistory) {
         this.undoStack.shift();
@@ -92,6 +158,66 @@ export class CommandEngine {
     }
     this.notify(command.type || 'document-change', { description: command.description });
     return true;
+  }
+
+  /**
+   * Runs `mutate` against the document and records the whole change as one
+   * undoable step (pages, components and comments are snapshotted). For edits
+   * that touch many layers or pages at once: imports, component changes.
+   */
+  /**
+   * Run `mutate` as one undoable step. The snapshot covers the pages,
+   * components, comments and the design system (tokens, token modes and the
+   * registry in doc.designSystem). A transaction inside another one is part
+   * of the outer step.
+   */
+  transact(description, mutate) {
+    if (this._txDepth) return mutate(this);
+    const snapshot = () => JSON.stringify({
+      pages: this.doc.pages,
+      components: this.doc.components || [],
+      comments: this.doc.comments || [],
+      tokens: this.doc.tokens ?? null,
+      tokenModes: this.doc.tokenModes ?? null,
+      designSystem: this.doc.designSystem ?? null,
+      brushes: this.doc.brushes ?? null
+    });
+    const before = snapshot();
+    let result;
+    this._txDepth = 1;
+    try {
+      result = mutate(this);
+    } finally {
+      this._txDepth = 0;
+    }
+    syncComponents(this.doc);
+    const after = snapshot();
+    if (before === after) return result;
+    const restore = (state, other, label) => ({
+      type: 'transaction',
+      description: label,
+      execute: (engine) => {
+        const data = JSON.parse(state);
+        const doc = engine.doc;
+        doc.pages.splice(0, doc.pages.length, ...data.pages);
+        doc.components = data.components;
+        doc.comments = data.comments;
+        if (data.brushes) doc.brushes = data.brushes; else delete doc.brushes;
+        restoreInPlace(doc, 'tokens', data.tokens);
+        restoreInPlace(doc, 'tokenModes', data.tokenModes);
+        // The design-system registry keeps a reference to doc.designSystem: change it in place.
+        restoreInPlace(doc, 'designSystem', data.designSystem);
+        if (!doc.pages.some(p => p.id === engine.activePageId)) engine.activePageId = doc.pages[0]?.id;
+        const page = engine.getActivePage();
+        engine.selectedIds = new Set([...engine.selectedIds].filter(id => page?.nodes[id]));
+        return restore(other, state, label.startsWith('Undo ') ? label.slice(5) : `Undo ${label}`);
+      }
+    });
+    this.undoStack.push(this.stampHistory(restore(before, after, `Undo ${description}`)));
+    this.redoStack = [];
+    if (this.undoStack.length > this.maxHistory) this.undoStack.shift();
+    this.notify('transaction', { description });
+    return result;
   }
 
   commitTransforms(initialTransforms, description = 'Transform objects') {
@@ -115,7 +241,7 @@ export class CommandEngine {
       type: 'transform-nodes',
       description: commandDescription,
       execute: (engine) => {
-        const targetPage = engine.doc.pages.find(item => item.id === pageId);
+        const targetPage = engine.getPageById(pageId);
         if (!targetPage) return null;
 
         const inverse = [];
@@ -149,8 +275,10 @@ export class CommandEngine {
     if (!this.canUndo()) return false;
     const command = this.undoStack.pop();
     const inverse = command.execute(this);
+    this.replayRemoteEditsSince(command);
+    syncComponents(this.doc);
     if (inverse) {
-      this.redoStack.push(inverse);
+      this.redoStack.push(this.stampHistory(inverse));
     }
     this.notify('undo', { description: command.description });
     return true;
@@ -160,36 +288,56 @@ export class CommandEngine {
     if (!this.canRedo()) return false;
     const command = this.redoStack.pop();
     const inverse = command.execute(this);
+    this.replayRemoteEditsSince(command);
+    syncComponents(this.doc);
     if (inverse) {
-      this.undoStack.push(inverse);
+      this.undoStack.push(this.stampHistory(inverse));
     }
     this.notify('redo', { description: command.description });
     return true;
   }
 
+  /**
+   * Reverts the most recent command and drops it from history entirely (no
+   * redo) — used to discard a placeholder, e.g. a text layer that was created
+   * and then left empty.
+   */
+  revertLast() {
+    if (!this.undo()) return false;
+    this.redoStack.pop();
+    return true;
+  }
+
   // --- Common Helper Commands ---
+  // Every command below binds to the page it was created on (captured as
+  // `pageId`, resolved later via getPageById) rather than re-querying
+  // getActivePage() inside its execute/undo/redo closures. Re-querying the
+  // "active" page at undo-time is what let undo/redo corrupt an unrelated
+  // page after the user switched pages between an edit and its undo.
 
   updateNode(nodeId, patch, description = 'Update Properties') {
-    const page = this.getActivePage();
-    const target = page.nodes[nodeId];
-    if (!target) return;
+    const pageId = this.activePageId;
+    const page = this.getPageById(pageId);
+    if (!page?.nodes?.[nodeId]) return;
+    this.execute(this.updateNodeCommand(nodeId, patch, description, pageId));
+  }
 
-    // Snapshot existing values for inverse
-    const original = JSON.parse(JSON.stringify(target));
-
-    this.execute({
+  updateNodeCommand(nodeId, patch, description, pageId = this.activePageId) {
+    return {
       type: 'update-node',
       description,
       execute: (engine) => {
-        const p = engine.getActivePage();
-        const curr = p.nodes[nodeId];
+        const page = engine.getPageById(pageId);
+        const curr = page?.nodes?.[nodeId];
         if (!curr) return null;
+
+        const prev = JSON.parse(JSON.stringify(curr));
 
         // Apply deep/shallow patch
         function deepMerge(dest, src) {
           for (const key of Object.keys(src)) {
             if (src[key] !== null && typeof src[key] === 'object' && !Array.isArray(src[key])) {
-              if (!dest[key]) dest[key] = {};
+              if (!dest[key] || typeof dest[key] !== 'object') dest[key] = {};
               deepMerge(dest[key], src[key]);
             } else {
               dest[key] = src[key];
@@ -198,18 +346,18 @@ export class CommandEngine {
         }
         deepMerge(curr, patch);
 
-        // Return inverse command
         return {
           type: 'update-node',
           description: `Undo ${description}`,
           execute: (eng) => {
-            const pg = eng.getActivePage();
-            pg.nodes[nodeId] = JSON.parse(JSON.stringify(original));
-            return this.updateNodeCommand(nodeId, patch, description);
+            const pg = eng.getPageById(pageId);
+            if (!pg) return null;
+            pg.nodes[nodeId] = prev;
+            return this.updateNodeCommand(nodeId, patch, description, pageId);
           }
         };
       }
-    });
+    };
   }
 
   updateNodes(updates, description = 'Update Nodes') {
@@ -223,7 +371,7 @@ export class CommandEngine {
       type: 'update-nodes',
       description: commandDescription,
       execute: engine => {
-        const page = engine.doc.pages.find(item => item.id === pageId);
+        const page = engine.getPageById(pageId);
         if (!page) return null;
 
         const inverse = [];
@@ -261,87 +409,41 @@ export class CommandEngine {
     return true;
   }
 
-  updateNodeCommand(nodeId, patch, description) {
-    return {
-      type: 'update-node',
-      description,
-      execute: (engine) => {
-        const p = engine.getActivePage();
-        const curr = p.nodes[nodeId];
-        if (!curr) return null;
-        const prev = JSON.parse(JSON.stringify(curr));
-        for (const k of Object.keys(patch)) {
-          if (typeof patch[k] === 'object' && !Array.isArray(patch[k])) {
-            curr[k] = { ...curr[k], ...patch[k] };
-          } else {
-            curr[k] = patch[k];
-          }
-        }
-        return this.updateNodeCommand(nodeId, prev, `Undo ${description}`);
-      }
-    };
-  }
-
   addNode(node, parentId = null, description = 'Add Node') {
-    const page = this.getActivePage();
+    const pageId = this.activePageId;
     node.parentId = parentId;
-
-    this.execute({
-      type: 'add-node',
-      description,
-      execute: (engine) => {
-        const p = engine.getActivePage();
-        p.nodes[node.id] = JSON.parse(JSON.stringify(node));
-        if (parentId && p.nodes[parentId]) {
-          p.nodes[parentId].childIds.push(node.id);
-        } else {
-          p.rootIds.push(node.id);
-        }
-        engine.setSelection([node.id]);
-
-        return {
-          type: 'delete-node',
-          description: `Undo ${description}`,
-          execute: (eng) => {
-            const pg = eng.getActivePage();
-            delete pg.nodes[node.id];
-            if (parentId && pg.nodes[parentId]) {
-              pg.nodes[parentId].childIds = pg.nodes[parentId].childIds.filter(id => id !== node.id);
-            } else {
-              pg.rootIds = pg.rootIds.filter(id => id !== node.id);
-            }
-            eng.clearSelection();
-            return this.addNodeCommand(node, parentId, description);
-          }
-        };
-      }
-    });
+    this.execute(this.addNodeCommand(node, parentId, description, pageId, true));
   }
 
-  addNodeCommand(node, parentId, description) {
+  addNodeCommand(node, parentId, description, pageId = this.activePageId, selectOnAdd = false) {
     return {
       type: 'add-node',
       description,
       execute: (engine) => {
-        const p = engine.getActivePage();
+        const p = engine.getPageById(pageId);
+        if (!p) return null;
         p.nodes[node.id] = JSON.parse(JSON.stringify(node));
         if (parentId && p.nodes[parentId]) {
           p.nodes[parentId].childIds.push(node.id);
         } else {
           p.rootIds.push(node.id);
         }
+        if (selectOnAdd) engine.setSelection([node.id]);
+
         return {
           type: 'delete-node',
           description: `Undo ${description}`,
           execute: (eng) => {
-            const pg = eng.getActivePage();
+            const pg = eng.getPageById(pageId);
+            if (!pg) return null;
             delete pg.nodes[node.id];
             if (parentId && pg.nodes[parentId]) {
               pg.nodes[parentId].childIds = pg.nodes[parentId].childIds.filter(id => id !== node.id);
             } else {
               pg.rootIds = pg.rootIds.filter(id => id !== node.id);
             }
-            return this.addNodeCommand(node, parentId, description);
+            if (selectOnAdd) eng.clearSelection();
+            return this.addNodeCommand(node, parentId, description, pageId, selectOnAdd);
           }
         };
       }
@@ -349,47 +451,51 @@ export class CommandEngine {
   }
 
   deleteNodes(nodeIds, description = 'Delete Objects') {
-    const page = this.getActivePage();
     if (!nodeIds || nodeIds.length === 0) return;
+    this.execute(this.deleteNodesCommand(nodeIds, description, this.activePageId));
+  }
 
-    // Collect snapshots of nodes and their recursive children
-    const savedNodes = {};
-    const rootRemovals = [];
-    const parentRemovals = {};
-
-    const collectRecursive = (id) => {
-      const n = page.nodes[id];
-      if (!n) return;
-      savedNodes[id] = JSON.parse(JSON.stringify(n));
-      if (n.childIds) {
-        for (const cid of n.childIds) collectRecursive(cid);
-      }
-    };
-
-    for (const id of nodeIds) {
-      const n = page.nodes[id];
-      if (!n) continue;
-      collectRecursive(id);
-      if (n.parentId && page.nodes[n.parentId]) {
-        if (!parentRemovals[n.parentId]) parentRemovals[n.parentId] = [];
-        parentRemovals[n.parentId].push(id);
-      } else {
-        rootRemovals.push(id);
-      }
-    }
-
-    this.execute({
+  deleteNodesCommand(nodeIds, description, pageId = this.activePageId) {
+    return {
       type: 'delete-nodes',
       description,
       execute: (engine) => {
-        const p = engine.getActivePage();
-        for (const id of Object.keys(savedNodes)) {
-          delete p.nodes[id];
+        const page = engine.getPageById(pageId);
+        if (!page || !nodeIds || nodeIds.length === 0) return null;
+
+        // Collect snapshots of nodes and their recursive children
+        const savedNodes = {};
+        const rootRemovals = [];
+        const parentRemovals = {};
+
+        const collectRecursive = (id) => {
+          const n = page.nodes[id];
+          if (!n) return;
+          savedNodes[id] = JSON.parse(JSON.stringify(n));
+          if (n.childIds) {
+            for (const cid of n.childIds) collectRecursive(cid);
+          }
+        };
+
+        for (const id of nodeIds) {
+          const n = page.nodes[id];
+          if (!n) continue;
+          collectRecursive(id);
+          if (n.parentId && page.nodes[n.parentId]) {
+            if (!parentRemovals[n.parentId]) parentRemovals[n.parentId] = [];
+            parentRemovals[n.parentId].push(id);
+          } else {
+            rootRemovals.push(id);
+          }
         }
-        p.rootIds = p.rootIds.filter(id => !rootRemovals.includes(id));
+
+        for (const id of Object.keys(savedNodes)) {
+          delete page.nodes[id];
+        }
+        page.rootIds = page.rootIds.filter(id => !rootRemovals.includes(id));
         for (const pid of Object.keys(parentRemovals)) {
-          if (p.nodes[pid]) {
-            p.nodes[pid].childIds = p.nodes[pid].childIds.filter(id => !parentRemovals[pid].includes(id));
+          if (page.nodes[pid]) {
+            page.nodes[pid].childIds = page.nodes[pid].childIds.filter(id => !parentRemovals[pid].includes(id));
           }
         }
         engine.clearSelection();
@@ -398,7 +504,8 @@ export class CommandEngine {
           type: 'restore-nodes',
           description: `Undo ${description}`,
           execute: (eng) => {
-            const pg = eng.getActivePage();
+            const pg = eng.getPageById(pageId);
+            if (!pg) return null;
             for (const [id, node] of Object.entries(savedNodes)) {
               pg.nodes[id] = JSON.parse(JSON.stringify(node));
             }
@@ -411,33 +518,25 @@ export class CommandEngine {
               }
             }
             eng.setSelection(nodeIds);
-            return this.deleteNodesCommand(nodeIds, description);
+            return this.deleteNodesCommand(nodeIds, description, pageId);
           }
         };
-      }
-    });
-  }
-
-  deleteNodesCommand(nodeIds, description) {
-    return {
-      type: 'delete-nodes',
-      description,
-      execute: (engine) => {
-        engine.deleteNodes(nodeIds, description);
-        return null;
       }
     };
   }
 
   moveNodes(nodeIds, deltaX, deltaY, description = 'Move Objects') {
     if (deltaX === 0 && deltaY === 0) return;
-    const page = this.getActivePage();
+    this.execute(this.moveNodesCommand(nodeIds, deltaX, deltaY, description, this.activePageId));
+  }
 
-    this.execute({
+  moveNodesCommand(nodeIds, deltaX, deltaY, description, pageId = this.activePageId) {
+    return {
       type: 'move-nodes',
       description,
       execute: (engine) => {
-        const p = engine.getActivePage();
+        const p = engine.getPageById(pageId);
+        if (!p) return null;
         for (const id of nodeIds) {
           const n = p.nodes[id];
           if (n && n.transform) {
@@ -445,38 +544,156 @@ export class CommandEngine {
             n.transform.y += deltaY;
           }
         }
-
-        return {
-          type: 'move-nodes',
-          description: `Undo ${description}`,
-          execute: (eng) => {
-            const pg = eng.getActivePage();
-            for (const id of nodeIds) {
-              const n = pg.nodes[id];
-              if (n && n.transform) {
-                n.transform.x -= deltaX;
-                n.transform.y -= deltaY;
-              }
-            }
-            return this.moveNodesCommand(nodeIds, deltaX, deltaY, description);
-          }
-        };
-      }
-    });
-  }
-
-  moveNodesCommand(nodeIds, deltaX, deltaY, description) {
-    return {
-      type: 'move-nodes',
-      description,
-      execute: (engine) => {
-        engine.moveNodes(nodeIds, deltaX, deltaY, description);
-        return null;
+        return this.moveNodesCommand(nodeIds, -deltaX, -deltaY, `Undo ${description}`, pageId);
       }
     };
   }
 
+  /**
+   * Reorders several layers at once within their own parents, as one undo
+   * step. direction: 'up' (forward), 'down' (backward), 'top' (to front),
+   * 'bottom' (to back).
+   */
+  reorderNodes(nodeIds, direction) {
+    const pageId = this.activePageId;
+    const page = this.getActivePage();
+    const selected = new Set((nodeIds || []).filter(id => page.nodes[id]));
+    if (selected.size === 0) return false;
+
+    const parentKeys = [...new Set([...selected].map(id => page.nodes[id].parentId || null))];
+    const listFor = (p, key) => (key && p.nodes[key]) ? p.nodes[key].childIds : p.rootIds;
+
+    const after = new Map();
+    let changed = false;
+    for (const key of parentKeys) {
+      const list = [...listFor(page, key)];
+      let next;
+      if (direction === 'top') {
+        next = [...list.filter(id => !selected.has(id)), ...list.filter(id => selected.has(id))];
+      } else if (direction === 'bottom') {
+        next = [...list.filter(id => selected.has(id)), ...list.filter(id => !selected.has(id))];
+      } else {
+        next = [...list];
+        if (direction === 'up') {
+          for (let i = next.length - 2; i >= 0; i--) {
+            if (selected.has(next[i]) && !selected.has(next[i + 1])) [next[i], next[i + 1]] = [next[i + 1], next[i]];
+          }
+        } else {
+          for (let i = 1; i < next.length; i++) {
+            if (selected.has(next[i]) && !selected.has(next[i - 1])) [next[i], next[i - 1]] = [next[i - 1], next[i]];
+          }
+        }
+      }
+      if (next.some((id, i) => id !== list[i])) changed = true;
+      after.set(key, next);
+    }
+    if (!changed) return false;
+
+    const labels = { up: 'Bring forward', down: 'Send backward', top: 'Bring to front', bottom: 'Send to back' };
+    const apply = (lists, description) => ({
+      type: 'reorder-nodes',
+      description,
+      execute: (engine) => {
+        const p = engine.getPageById(pageId);
+        if (!p) return null;
+        const before = new Map();
+        for (const [key, ids] of lists) {
+          const l = listFor(p, key);
+          before.set(key, [...l]);
+          l.length = 0;
+          l.push(...ids);
+        }
+        return apply(before, `Undo ${description}`);
+      }
+    });
+    this.execute(apply(after, labels[direction] || 'Reorder layers'));
+    return true;
+  }
+
+  /**
+   * Figma "Frame selection" (⌥⌘G): wraps layers that share a parent in a new
+   * frame sized to their bounds, as one undo step. Returns the frame id.
+   */
+  wrapInFrame(nodeIds, name = 'Frame') {
+    const pageId = this.activePageId;
+    const page = this.getActivePage();
+    const nodes = (nodeIds || []).map(id => page.nodes[id]).filter(Boolean);
+    if (nodes.length === 0) return null;
+    const parentId = nodes[0].parentId || null;
+    if (nodes.some(n => (n.parentId || null) !== parentId)) return null;
+
+    const parentList = parentId && page.nodes[parentId] ? page.nodes[parentId].childIds : page.rootIds;
+    const ordered = parentList.filter(id => nodes.some(n => n.id === id));
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    for (const n of nodes) {
+      minX = Math.min(minX, n.transform.x);
+      minY = Math.min(minY, n.transform.y);
+      maxX = Math.max(maxX, n.transform.x + n.transform.width);
+      maxY = Math.max(maxY, n.transform.y + n.transform.height);
+    }
+    const frame = createNode('frame', {
+      name,
+      transform: { x: Math.round(minX), y: Math.round(minY), width: Math.max(1, Math.round(maxX - minX)), height: Math.max(1, Math.round(maxY - minY)) },
+      style: { fills: [] }
+    });
+    frame.parentId = parentId;
+    frame.childIds = [...ordered];
+    const frameJson = JSON.stringify(frame);
+    const ox = frame.transform.x;
+    const oy = frame.transform.y;
+
+    const wrap = () => ({
+      type: 'wrap-in-frame',
+      description: 'Frame selection',
+      execute: (engine) => {
+        const p = engine.getPageById(pageId);
+        if (!p) return null;
+        const list = parentId && p.nodes[parentId] ? p.nodes[parentId].childIds : p.rootIds;
+        const listBefore = [...list];
+        const props = ordered.map(id => ({ id, x: p.nodes[id].transform.x, y: p.nodes[id].transform.y }));
+        const topIndex = Math.max(...ordered.map(id => list.indexOf(id)));
+        const insertAt = topIndex - (ordered.length - 1);
+        const remaining = list.filter(id => !ordered.includes(id));
+        remaining.splice(Math.max(0, insertAt), 0, frame.id);
+        list.length = 0;
+        list.push(...remaining);
+        p.nodes[frame.id] = JSON.parse(frameJson);
+        for (const id of ordered) {
+          const n = p.nodes[id];
+          n.parentId = frame.id;
+          n.transform.x -= ox;
+          n.transform.y -= oy;
+        }
+        engine.setSelection([frame.id]);
+        return {
+          type: 'unwrap-frame',
+          description: 'Undo Frame selection',
+          execute: (eng) => {
+            const pg = eng.getPageById(pageId);
+            if (!pg) return null;
+            const l = parentId && pg.nodes[parentId] ? pg.nodes[parentId].childIds : pg.rootIds;
+            l.length = 0;
+            l.push(...listBefore);
+            delete pg.nodes[frame.id];
+            for (const { id, x, y } of props) {
+              const n = pg.nodes[id];
+              if (!n) continue;
+              n.parentId = parentId;
+              n.transform.x = x;
+              n.transform.y = y;
+            }
+            eng.setSelection(ordered);
+            return wrap();
+          }
+        };
+      }
+    });
+    this.execute(wrap());
+    return frame.id;
+  }
+
   reorderNode(nodeId, direction) {
+    const pageId = this.activePageId;
     const page = this.getActivePage();
     const node = page.nodes[nodeId];
     if (!node) return;
@@ -505,8 +722,10 @@ export class CommandEngine {
           type: 'reorder-node',
           description: 'Undo Reorder',
           execute: (eng) => {
-            const p = eng.getActivePage();
-            const l = node.parentId && p.nodes[node.parentId] ? p.nodes[node.parentId].childIds : p.rootIds;
+            const p = eng.getPageById(pageId);
+            const n = p?.nodes?.[nodeId];
+            if (!p || !n) return null;
+            const l = n.parentId && p.nodes[n.parentId] ? p.nodes[n.parentId].childIds : p.rootIds;
             l.length = 0;
             l.push(...prevList);
             return null;
@@ -517,6 +736,7 @@ export class CommandEngine {
   }
 
   reorderNodeTo(nodeId, targetId, position = 'before') {
+    const pageId = this.activePageId;
     const page = this.getActivePage();
     const node = page?.nodes?.[nodeId];
     const target = page?.nodes?.[targetId];
@@ -531,6 +751,20 @@ export class CommandEngine {
       return false;
     };
     if (isDescendant(nodeId, targetId)) return false;
+
+    // Moving a layer to another parent keeps it where it is on the canvas
+    // (Figma), unless the new parent is auto-layout and positions it itself.
+    // Must run before parentId changes; returns the old x/y for undo.
+    const keepWorldPosition = (p, n, toParentId) => {
+      const previous = { x: n.transform.x, y: n.transform.y };
+      const parent = toParentId ? p.nodes[toParentId] : null;
+      if (parent?.layout?.mode && parent.layout.mode !== 'none') return previous;
+      const world = computeWorldBounds(p, n.id);
+      const origin = parent ? computeWorldBounds(p, toParentId) : { x: 0, y: 0 };
+      n.transform.x = Math.round(world.x - origin.x);
+      n.transform.y = Math.round(world.y - origin.y);
+      return previous;
+    };
 
     // Sibling reordering (Same parent)
     if (node.parentId === target.parentId && position !== 'inside') {
@@ -550,7 +784,7 @@ export class CommandEngine {
         type: 'reorder-node',
         description,
         execute: (engine) => {
-          const currentPage = engine.doc.pages.find(item => item.id === this.activePageId);
+          const currentPage = engine.getPageById(pageId);
           const currentNode = currentPage?.nodes?.[nodeId];
           if (!currentPage || !currentNode) return null;
           const currentList = currentNode.parentId && currentPage.nodes[currentNode.parentId]
@@ -578,11 +812,12 @@ export class CommandEngine {
         type: 'reparent-node',
         description,
         execute: (engine) => {
-          const p = engine.getActivePage();
+          const p = engine.getPageById(pageId);
           const n = p?.nodes?.[nodeId];
           const dest = p?.nodes?.[toParentId];
           if (!n || !dest) return null;
 
+          const previousXY = keepWorldPosition(p, n, toParentId);
           const srcList = n.parentId && p.nodes[n.parentId] ? p.nodes[n.parentId].childIds : p.rootIds;
           const curIdx = srcList.indexOf(nodeId);
           if (curIdx !== -1) srcList.splice(curIdx, 1);
@@ -595,11 +830,14 @@ export class CommandEngine {
             type: 'reparent-node',
             description: `Undo ${description}`,
             execute: (eng) => {
-              const curP = eng.getActivePage();
+              const curP = eng.getPageById(pageId);
               const currN = curP?.nodes?.[nodeId];
-              if (!currN) return null;
-              dest.childIds = dest.childIds.filter(id => id !== nodeId);
+              const currDest = curP?.nodes?.[toParentId];
+              if (!currN || !currDest) return null;
+              currDest.childIds = currDest.childIds.filter(id => id !== nodeId);
               currN.parentId = fromParentId;
+              currN.transform.x = previousXY.x;
+              currN.transform.y = previousXY.y;
               const restoreList = fromParentId && curP.nodes[fromParentId] ? curP.nodes[fromParentId].childIds : curP.rootIds;
               restoreList.splice(fromIdx, 0, nodeId);
               return moveInsideCmd(fromParentId, fromIdx, toParentId, description);
@@ -623,10 +861,11 @@ export class CommandEngine {
       type: 'reparent-node',
       description,
       execute: (engine) => {
-        const p = engine.getActivePage();
+        const p = engine.getPageById(pageId);
         const n = p?.nodes?.[nodeId];
         if (!n) return null;
 
+        const previousXY = keepWorldPosition(p, n, toPId);
         const srcList = n.parentId && p.nodes[n.parentId] ? p.nodes[n.parentId].childIds : p.rootIds;
         const curIdx = srcList.indexOf(nodeId);
         if (curIdx !== -1) srcList.splice(curIdx, 1);
@@ -641,7 +880,7 @@ export class CommandEngine {
           type: 'reparent-node',
           description: `Undo ${description}`,
           execute: (eng) => {
-            const curP = eng.getActivePage();
+            const curP = eng.getPageById(pageId);
             const currN = curP?.nodes?.[nodeId];
             if (!currN) return null;
             const curDestList = currN.parentId && curP.nodes[currN.parentId] ? curP.nodes[currN.parentId].childIds : curP.rootIds;
@@ -649,6 +888,8 @@ export class CommandEngine {
             if (dIdx !== -1) curDestList.splice(dIdx, 1);
 
             currN.parentId = fromPId;
+            currN.transform.x = previousXY.x;
+            currN.transform.y = previousXY.y;
             const restoreList = fromPId && curP.nodes[fromPId] ? curP.nodes[fromPId].childIds : curP.rootIds;
             restoreList.splice(fromIdx, 0, nodeId);
             return reparentBetweenCmd(fromPId, fromIdx, toPId, refTargetId, pos, description);
@@ -661,56 +902,120 @@ export class CommandEngine {
     return true;
   }
 
-  duplicateNodes(nodeIds) {
+  /**
+   * Moves layers to a new parent (or to the page root when newParentId is
+   * null) and sets their parent-relative transforms, as one undo step.
+   * @param {{ nodeId: string, newParentId: string|null, x: number, y: number }[]} changes
+   */
+  reparentNodes(changes, description = 'Move into frame') {
+    const pageId = this.activePageId;
+    const page = this.getActivePage();
+    const valid = (changes || []).filter(c => page.nodes[c.nodeId] && (c.newParentId === null || page.nodes[c.newParentId]));
+    if (valid.length === 0) return false;
+
+    const listFor = (p, parentId) => (parentId && p.nodes[parentId]) ? p.nodes[parentId].childIds : p.rootIds;
+    const snapshot = (p) => valid.map(c => {
+      const n = p.nodes[c.nodeId];
+      return {
+        nodeId: c.nodeId,
+        parentId: n.parentId || null,
+        index: listFor(p, n.parentId).indexOf(c.nodeId),
+        x: n.transform.x,
+        y: n.transform.y
+      };
+    });
+
+    const apply = (targets, commandDescription) => ({
+      type: 'reparent-nodes',
+      description: commandDescription,
+      execute: (engine) => {
+        const p = engine.getPageById(pageId);
+        if (!p) return null;
+        const before = snapshot(p);
+        for (const t of targets) {
+          const n = p.nodes[t.nodeId];
+          if (!n) continue;
+          const fromList = listFor(p, n.parentId);
+          const i = fromList.indexOf(t.nodeId);
+          if (i !== -1) fromList.splice(i, 1);
+          const newParentId = t.parentId !== undefined ? t.parentId : t.newParentId;
+          n.parentId = newParentId || null;
+          if (newParentId && !Array.isArray(p.nodes[newParentId].childIds)) p.nodes[newParentId].childIds = [];
+          const toList = listFor(p, n.parentId);
+          const idx = Number.isInteger(t.index) && t.index >= 0 ? Math.min(t.index, toList.length) : toList.length;
+          toList.splice(idx, 0, t.nodeId);
+          n.transform.x = t.x;
+          n.transform.y = t.y;
+        }
+        return apply(before, `Undo ${commandDescription}`);
+      }
+    });
+
+    this.execute(apply(valid, description));
+    return true;
+  }
+
+  /**
+   * Duplicates layers (with their whole subtree) as one undo step.
+   * @param {string[]} nodeIds
+   * @param {{ offset?: number, rename?: boolean }} [options] offset defaults to
+   *   24px (Duplicate ⌘D); Alt-drag passes 0 so the copy starts in place.
+   */
+  duplicateNodes(nodeIds, options = {}) {
+    const pageId = this.activePageId;
     const page = this.getActivePage();
     if (!nodeIds || nodeIds.length === 0) return [];
+    const offset = options.offset ?? 24;
+    const rename = options.rename ?? true;
     const newIds = [];
-    const createdNodes = [];
+    const createdNodes = []; // { node, parentId, isRoot }
+
+    const cloneSubtree = (srcId, newParentId) => {
+      const src = page.nodes[srcId];
+      if (!src) return null;
+      const clone = JSON.parse(JSON.stringify(src));
+      clone.id = generateId(src.type || 'node');
+      clone.parentId = newParentId;
+      linkCopy(page, src, clone, !createdNodes.length || newParentId === (page.nodes[nodeIds[0]]?.parentId ?? null));
+      const kids = Array.isArray(src.childIds) ? src.childIds : [];
+      clone.childIds = [];
+      createdNodes.push({ node: clone, parentId: newParentId, isRoot: false });
+      for (const cid of kids) {
+        const childClone = cloneSubtree(cid, clone.id);
+        if (childClone) clone.childIds.push(childClone.id);
+      }
+      return clone;
+    };
 
     for (const id of nodeIds) {
       const src = page.nodes[id];
       if (!src) continue;
-      const clone = JSON.parse(JSON.stringify(src));
-      const freshId = generateId(src.type || 'node');
-      clone.id = freshId;
-      clone.name = `${src.name} (Copy)`;
-      clone.transform.x += 24;
-      clone.transform.y += 24;
-      
-      // Remap children if any
-      if (clone.childIds && clone.childIds.length > 0) {
-        const oldChildren = [...clone.childIds];
-        clone.childIds = [];
-        for (const cid of oldChildren) {
-          const cNode = page.nodes[cid];
-          if (cNode) {
-            const cClone = JSON.parse(JSON.stringify(cNode));
-            cClone.id = generateId(cNode.type || 'node');
-            cClone.parentId = freshId;
-            page.nodes[cClone.id] = cClone;
-            clone.childIds.push(cClone.id);
-          }
-        }
-      }
-
-      createdNodes.push({ node: clone, parentId: src.parentId });
-      newIds.push(freshId);
+      const before = createdNodes.length;
+      const clone = cloneSubtree(id, src.parentId || null);
+      if (!clone) continue;
+      createdNodes[before].isRoot = true;
+      if (rename && !clone.mainNodeId) clone.name = `${src.name} (Copy)`;
+      clone.transform.x += offset;
+      clone.transform.y += offset;
+      newIds.push(clone.id);
     }
 
     if (createdNodes.length === 0) return [];
+    const snapshot = createdNodes.map(item => ({ ...item, node: JSON.parse(JSON.stringify(item.node)) }));
 
-    this.execute({
+    const addCommand = () => ({
       type: 'duplicate-nodes',
-      description: `Duplicate ${createdNodes.length} object(s)`,
+      description: `Duplicate ${newIds.length} object(s)`,
       execute: (engine) => {
-        const p = engine.getActivePage();
-        for (const item of createdNodes) {
-          p.nodes[item.node.id] = item.node;
-          if (item.parentId && p.nodes[item.parentId]) {
-            p.nodes[item.parentId].childIds.push(item.node.id);
-          } else {
-            p.rootIds.push(item.node.id);
-          }
+        const p = engine.getPageById(pageId);
+        if (!p) return null;
+        for (const item of snapshot) {
+          p.nodes[item.node.id] = JSON.parse(JSON.stringify(item.node));
+          if (!item.isRoot) continue; // nested clones are already listed in their cloned parent
+          const list = item.parentId && p.nodes[item.parentId] ? p.nodes[item.parentId].childIds : p.rootIds;
+          const srcIndex = list.indexOf(nodeIds[newIds.indexOf(item.node.id)]);
+          if (srcIndex === -1) list.push(item.node.id);
+          else list.splice(srcIndex + 1, 0, item.node.id); // Figma puts the copy right above the original
         }
         engine.setSelection(newIds);
 
@@ -718,9 +1023,11 @@ export class CommandEngine {
           type: 'undo-duplicate',
           description: 'Undo Duplicate',
           execute: (eng) => {
-            const pg = eng.getActivePage();
-            for (const item of createdNodes) {
+            const pg = eng.getPageById(pageId);
+            if (!pg) return null;
+            for (const item of snapshot) {
               delete pg.nodes[item.node.id];
+              if (!item.isRoot) continue;
               if (item.parentId && pg.nodes[item.parentId]) {
                 pg.nodes[item.parentId].childIds = pg.nodes[item.parentId].childIds.filter(i => i !== item.node.id);
               } else {
@@ -728,16 +1035,18 @@ export class CommandEngine {
               }
             }
             eng.setSelection(nodeIds);
-            return null;
+            return addCommand();
           }
         };
       }
     });
 
+    this.execute(addCommand());
     return newIds;
   }
 
   groupNodes(nodeIds, groupName = 'Group') {
+    const pageId = this.activePageId;
     const page = this.getActivePage();
     if (!nodeIds || nodeIds.length < 2) return null;
     const nodes = nodeIds.map(id => page.nodes[id]).filter(Boolean);
@@ -772,7 +1081,8 @@ export class CommandEngine {
       type: 'group-nodes',
       description: `Group ${nodeIds.length} objects`,
       execute: (engine) => {
-        const p = engine.getActivePage();
+        const p = engine.getPageById(pageId);
+        if (!p) return null;
         p.nodes[groupNode.id] = groupNode;
         if (parentId && p.nodes[parentId]) {
           p.nodes[parentId].childIds = p.nodes[parentId].childIds.filter(id => !nodeIds.includes(id));
@@ -794,7 +1104,8 @@ export class CommandEngine {
           type: 'ungroup-nodes',
           description: 'Undo Group',
           execute: (eng) => {
-            const pg = eng.getActivePage();
+            const pg = eng.getPageById(pageId);
+            if (!pg) return null;
             delete pg.nodes[groupNode.id];
             if (parentId && pg.nodes[parentId]) {
               pg.nodes[parentId].childIds = pg.nodes[parentId].childIds.filter(id => id !== groupNode.id);
@@ -822,6 +1133,7 @@ export class CommandEngine {
   }
 
   ungroupNode(groupId) {
+    const pageId = this.activePageId;
     const page = this.getActivePage();
     const group = page.nodes[groupId];
     if (!group || (!group.childIds || group.childIds.length === 0)) return false;
@@ -835,7 +1147,8 @@ export class CommandEngine {
       type: 'ungroup-node',
       description: `Ungroup ${group.name}`,
       execute: (engine) => {
-        const p = engine.getActivePage();
+        const p = engine.getPageById(pageId);
+        if (!p) return null;
         for (const cid of childIds) {
           const child = p.nodes[cid];
           if (child) {
@@ -860,7 +1173,8 @@ export class CommandEngine {
           type: 'restore-group',
           description: 'Undo Ungroup',
           execute: (eng) => {
-            const pg = eng.getActivePage();
+            const pg = eng.getPageById(pageId);
+            if (!pg) return null;
             pg.nodes[groupId] = group;
             if (parentId && pg.nodes[parentId]) {
               pg.nodes[parentId].childIds = pg.nodes[parentId].childIds.filter(id => !childIds.includes(id));
@@ -888,6 +1202,7 @@ export class CommandEngine {
   }
 
   alignNodes(nodeIds, alignment) {
+    const pageId = this.activePageId;
     const page = this.getActivePage();
     if (!nodeIds || nodeIds.length < 2) return;
     const nodes = nodeIds.map(id => page.nodes[id]).filter(Boolean);
@@ -907,7 +1222,8 @@ export class CommandEngine {
       type: 'align-nodes',
       description: `Align ${alignment}`,
       execute: (engine) => {
-        const p = engine.getActivePage();
+        const p = engine.getPageById(pageId);
+        if (!p) return null;
         for (const n of nodes) {
           const item = p.nodes[n.id];
           if (!item) continue;
@@ -937,7 +1253,8 @@ export class CommandEngine {
           type: 'undo-align',
           description: 'Undo Alignment',
           execute: (eng) => {
-            const pg = eng.getActivePage();
+            const pg = eng.getPageById(pageId);
+            if (!pg) return null;
             for (const pos of prevPositions) {
               const it = pg.nodes[pos.id];
               if (it) {
@@ -953,6 +1270,7 @@ export class CommandEngine {
   }
 
   distributeNodes(nodeIds, axis = 'horizontal') {
+    const pageId = this.activePageId;
     const page = this.getActivePage();
     if (!nodeIds || nodeIds.length < 3) return;
     const nodes = nodeIds.map(id => page.nodes[id]).filter(Boolean);
@@ -972,7 +1290,8 @@ export class CommandEngine {
         type: 'distribute-nodes',
         description: 'Distribute Horizontal Spacing',
         execute: (engine) => {
-          const p = engine.getActivePage();
+          const p = engine.getPageById(pageId);
+          if (!p) return null;
           let currentX = minX;
           for (let i = 0; i < nodes.length; i++) {
             const item = p.nodes[nodes[i].id];
@@ -985,7 +1304,8 @@ export class CommandEngine {
             type: 'undo-distribute',
             description: 'Undo Distribute',
             execute: (eng) => {
-              const pg = eng.getActivePage();
+              const pg = eng.getPageById(pageId);
+              if (!pg) return null;
               for (const pos of prevPositions) {
                 const it = pg.nodes[pos.id];
                 if (it) {
@@ -1010,7 +1330,8 @@ export class CommandEngine {
         type: 'distribute-nodes',
         description: 'Distribute Vertical Spacing',
         execute: (engine) => {
-          const p = engine.getActivePage();
+          const p = engine.getPageById(pageId);
+          if (!p) return null;
           let currentY = minY;
           for (let i = 0; i < nodes.length; i++) {
             const item = p.nodes[nodes[i].id];
@@ -1023,7 +1344,8 @@ export class CommandEngine {
             type: 'undo-distribute',
             description: 'Undo Distribute',
             execute: (eng) => {
-              const pg = eng.getActivePage();
+              const pg = eng.getPageById(pageId);
+              if (!pg) return null;
               for (const pos of prevPositions) {
                 const it = pg.nodes[pos.id];
                 if (it) {
@@ -1075,50 +1397,59 @@ export class CommandEngine {
   }
 
   createComponentFromNode(nodeId) {
-    const node = this.getNode(nodeId);
-    if (!node) return null;
-    const compId = generateId('comp');
-    const compDef = {
-      id: compId,
-      name: node.name,
-      description: 'Custom component from canvas selection',
-      defaultVariantId: 'var_default',
-      variants: [{ id: 'var_default', name: 'Default', properties: {} }],
-      rootNode: JSON.parse(JSON.stringify(node))
-    };
-    if (!this.doc.components) this.doc.components = [];
-    this.doc.components.push(compDef);
-    this.updateNode(nodeId, { type: 'instance', componentId: compId }, 'Create Component');
-    return compId;
+    const page = this.getActivePage();
+    return this.transact('Create Component', () => createComponent(this.doc, page, nodeId));
+  }
+
+  // ---- Slots (see components.js): one undo step each
+  convertToSlot(nodeId, options = {}) {
+    const page = this.getActivePage();
+    return this.transact('Convert to Slot', () => convertToSlotIn(page, nodeId, options));
+  }
+
+  wrapInSlot(ids, options = {}) {
+    const page = this.getActivePage();
+    return this.transact('Wrap in New Slot', () => wrapInSlotIn(page, ids, createNode, options));
+  }
+
+  removeSlot(nodeId) {
+    const page = this.getActivePage();
+    return this.transact('Remove Slot', () => removeSlotIn(page, nodeId));
+  }
+
+  updateSlot(nodeId, patch) {
+    const page = this.getActivePage();
+    return this.transact('Edit Slot', () => {
+      const node = page.nodes[nodeId];
+      if (!node?.slot || (node.mainNodeId && !node.isMainComponent)) return false;
+      node.slot = normalizeSlot({ ...node.slot, ...patch });
+      return true;
+    });
+  }
+
+  insertIntoSlot(slotNodeId, sourceMainId) {
+    const page = this.getActivePage();
+    return this.transact('Insert into Slot', () => insertIntoSlotIn(this.doc, page, slotNodeId, sourceMainId));
+  }
+
+  reorderInSlot(slotNodeId, childId, toIndex) {
+    const page = this.getActivePage();
+    return this.transact('Reorder Slot Content', () => reorderInSlotIn(page, slotNodeId, childId, toIndex));
   }
 
   detachInstance(nodeId) {
-    const node = this.getNode(nodeId);
-    if (!node || node.type !== 'instance') return false;
-    const comp = this.doc.components?.find(c => c.id === node.componentId);
-    const fallbackName = comp ? comp.name : 'Detached Frame';
-    this.updateNode(nodeId, {
-      type: 'frame',
-      componentId: null,
-      name: `${node.name || fallbackName} (Detached)`
-    }, 'Detach Component Instance');
-    return true;
+    const page = this.getActivePage();
+    return this.transact('Detach Instance', () => detachInstanceIn(page, nodeId));
   }
 
   resetOverrides(nodeId) {
-    const node = this.getNode(nodeId);
-    if (!node || node.type !== 'instance') return false;
-    const comp = this.doc.components?.find(c => c.id === node.componentId);
-    if (!comp || !comp.rootNode) return false;
-    this.updateNode(nodeId, {
-      text: comp.rootNode.text ? { ...comp.rootNode.text } : undefined,
-      style: comp.rootNode.style ? JSON.parse(JSON.stringify(comp.rootNode.style)) : undefined,
-      layout: comp.rootNode.layout ? JSON.parse(JSON.stringify(comp.rootNode.layout)) : undefined
-    }, 'Reset Component Overrides');
-    return true;
+    const page = this.getActivePage();
+    return this.transact('Reset Overrides', () => resetOverridesIn(page, nodeId, this.doc));
   }
 
+
   booleanGroup(nodeIds, operation = 'union') {
+    const pageId = this.activePageId;
     const page = this.getActivePage();
     if (!nodeIds || nodeIds.length < 2) return null;
     const nodes = nodeIds.map(id => page.nodes[id]).filter(Boolean);
@@ -1168,7 +1499,8 @@ export class CommandEngine {
       type: 'boolean-group',
       description: opNames[operation] || 'Boolean Group',
       execute: (engine) => {
-        const p = engine.getActivePage();
+        const p = engine.getPageById(pageId);
+        if (!p) return null;
         for (const n of nodes) {
           n.parentId = booleanNode.id;
           n.transform.x -= minX;
@@ -1187,7 +1519,8 @@ export class CommandEngine {
           type: 'undo-boolean-group',
           description: `Undo ${opNames[operation]}`,
           execute: (eng) => {
-            const curP = eng.getActivePage();
+            const curP = eng.getPageById(pageId);
+            if (!curP) return null;
             delete curP.nodes[booleanNode.id];
             if (parentId && curP.nodes[parentId]) {
               curP.nodes[parentId].childIds = curP.nodes[parentId].childIds.filter(id => id !== booleanNode.id);

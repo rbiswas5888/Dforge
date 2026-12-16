@@ -7,10 +7,9 @@
  */
 
 export class DualReasoningOrchestrator {
-  constructor(openaiProvider, geminiProvider, localProvider = null) {
+  constructor(openaiProvider, geminiProvider) {
     this.openaiProvider = openaiProvider;
     this.geminiProvider = geminiProvider;
-    this.localProvider = localProvider;
   }
 
   /**
@@ -21,10 +20,13 @@ export class DualReasoningOrchestrator {
 
     if (onProgress) onProgress({ step: 1, total: 4, message: 'Initiating Dual Reasoning: Dispatching to ChatGPT & Gemini...' });
 
-    // Enriched prompt with RAG repository context
-    const enrichedPrompt = ragContext?.contextPrompt
+    // Both models get the full design-system brief and tools through the
+    // same options every single provider receives; only fall back to the
+    // keyword-retrieved RAG snippet when no brief was built.
+    const enrichedPrompt = !options.designSystemBrief && ragContext?.contextPrompt
       ? `${prompt}\n\n${ragContext.contextPrompt}`
       : prompt;
+    const subOptions = { signal, designSystem: options.designSystem, designSystemBrief: options.designSystemBrief, tools: options.tools };
 
     let openaiProposal = null;
     let geminiProposal = null;
@@ -34,41 +36,17 @@ export class DualReasoningOrchestrator {
     // Run parallel analysis
     const promises = [];
 
-    // OpenAI branch
-    promises.push(
-      (async () => {
-        try {
-          if (this.openaiProvider && (this.openaiProvider.apiKey || this.openaiProvider.endpoint?.includes('localhost'))) {
-            openaiProposal = await this.openaiProvider.generate(enrichedPrompt, context, { signal });
-          } else if (this.localProvider) {
-            // Synthesized ChatGPT reasoning pass based on OpenAI prompt patterns
-            openaiProposal = await this.localProvider.generate(enrichedPrompt, context, { signal });
-            openaiProposal.provider = 'ChatGPT (OpenAI GPT-4o)';
-            openaiProposal.rationale = 'Focused on robust enterprise layout structure, auto-layout hierarchies, and design token consistency.';
-          }
-        } catch (err) {
-          openaiError = err.message;
-        }
-      })()
-    );
-
-    // Gemini branch
-    promises.push(
-      (async () => {
-        try {
-          if (this.geminiProvider && this.geminiProvider.apiKey) {
-            geminiProposal = await this.geminiProvider.generate(enrichedPrompt, context, { signal });
-          } else if (this.localProvider) {
-            // Synthesized Gemini reasoning pass focused on multimodal layout and typography scale
-            geminiProposal = await this.localProvider.generate(enrichedPrompt, context, { signal });
-            geminiProposal.provider = 'Gemini (Google 2.5 Pro)';
-            geminiProposal.rationale = 'Focused on visual rhythm, accessible contrast ratios, and modern Material UI surface aesthetics.';
-          }
-        } catch (err) {
-          geminiError = err.message;
-        }
-      })()
-    );
+    // Only providers that actually have a key take part; a missing one is
+    // reported as an error, never simulated.
+    const ready = (p) => p && (p.isConfigured ?? Boolean(p.apiKey));
+    if (ready(this.openaiProvider)) {
+      promises.push(this.openaiProvider.generate(enrichedPrompt, context, subOptions)
+        .then(r => { openaiProposal = r; }, err => { openaiError = err.message; }));
+    }
+    if (ready(this.geminiProvider)) {
+      promises.push(this.geminiProvider.generate(enrichedPrompt, context, subOptions)
+        .then(r => { geminiProposal = r; }, err => { geminiError = err.message; }));
+    }
 
     await Promise.all(promises);
 

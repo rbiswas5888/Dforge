@@ -7,17 +7,61 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createServer as createViteServer } from 'vite';
+import { CollabHub } from './src/collab/server/collab_hub.js';
+import { handleLlmGateway, publicProviderStatus } from './src/ai/server/llm_gateway.js';
+import { createAiConnect } from './src/ai/server/setup.js';
+import { createDesignFilesApi } from './src/engine/server/design_files.js';
+import { handleSnapshotRequest } from './src/engine/importer/snapshot_proxy.js';
+import { handleRenderRequest } from './src/engine/importer/snapshot_render.js';
+import { createLocalMcp } from './src/mcp/agent/local.js';
+import { createAgentPlatform } from './src/mcp/agent/platform.js';
+import { createReviewApi } from './src/mcp/agent/review_api.js';
+import { remoteConfigFromEnv, MCP_PATH } from './src/mcp/remote/config.js';
+import { createRemoteMcp } from './src/mcp/remote/remote.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
+// Load local (gitignored) secrets — AI provider keys and endpoints — from
+// .env.local, then .env, if present (see .env.example). Values already in the
+// environment take precedence. Secrets are read only here, on the server; the
+// browser is told whether a key is set, never its value.
+for (const envFile of ['.env.local', '.env']) {
+  const envPath = path.join(__dirname, envFile);
+  if (fs.existsSync(envPath)) {
+    const lines = fs.readFileSync(envPath, 'utf8').split(/\r?\n/);
+    for (const raw of lines) {
+      const line = raw.trim();
+      if (!line || line.startsWith('#')) continue;
+      const eq = line.indexOf('=');
+      if (eq <= 0) continue;
+      const k = line.slice(0, eq).trim();
+      let v = line.slice(eq + 1).trim();
+      if ((v.startsWith('"') && v.endsWith('"')) || (v.startsWith("'") && v.endsWith("'"))) {
+        v = v.slice(1, -1);
+      }
+      if (process.env[k] === undefined) process.env[k] = v;
+    }
+  }
+}
+
+
 const PORT = process.env.PORT ? parseInt(process.env.PORT, 10) : 3001;
-const vite = await createViteServer({
+const HOST = process.env.HOST || '0.0.0.0';
+// Production (NODE_ENV=production, e.g. the Docker image) serves the built
+// app from dist/ and does not load Vite. Development compiles on request.
+const PRODUCTION = process.env.NODE_ENV === 'production';
+const STATIC_ROOT = PRODUCTION ? path.join(__dirname, 'dist') : __dirname;
+if (PRODUCTION && !fs.existsSync(path.join(STATIC_ROOT, 'index.html'))) {
+  console.error('dist/index.html is missing. Build the app first with "npm run build".');
+  process.exit(1);
+}
+const vite = PRODUCTION ? null : await (await import('vite')).createServer({
   appType: 'custom',
   server: {
     middlewareMode: true,
-    hmr: false
+    hmr: false,
+    allowedHosts: true
   }
 });
 const MIME_TYPES = {
@@ -47,8 +91,8 @@ function serveStaticFile(req, res) {
     reqPath = '/preview.html';
   }
 
-  const filePath = path.join(__dirname, reqPath);
-  const resolvedDir = path.resolve(__dirname);
+  const filePath = path.join(STATIC_ROOT, reqPath);
+  const resolvedDir = path.resolve(STATIC_ROOT);
   const resolvedFile = path.resolve(filePath);
 
   if (resolvedFile !== resolvedDir && !resolvedFile.startsWith(resolvedDir + path.sep)) {
@@ -67,12 +111,14 @@ function serveStaticFile(req, res) {
     const ext = path.extname(filePath).toLowerCase();
     const contentType = MIME_TYPES[ext] || 'application/octet-stream';
 
+    // Built assets have content hashes in their names, so they can be cached for good.
+    const hashedAsset = PRODUCTION && reqPath.startsWith('/assets/');
     res.writeHead(200, {
       'Content-Type': contentType,
-      'Access-Control-Allow-Origin': '*',
-      'Cache-Control': 'no-cache, no-store, must-revalidate',
-      'Pragma': 'no-cache',
-      'Expires': '0'
+      ...(PRODUCTION ? { 'X-Content-Type-Options': 'nosniff' } : { 'Access-Control-Allow-Origin': '*' }),
+      ...(hashedAsset
+        ? { 'Cache-Control': 'public, max-age=31536000, immutable' }
+        : { 'Cache-Control': 'no-cache, no-store, must-revalidate', 'Pragma': 'no-cache', 'Expires': '0' })
     });
 
     fs.createReadStream(filePath).pipe(res);
@@ -110,6 +156,11 @@ function sendJson(res, statusCode, data) {
   res.end(JSON.stringify(data));
 }
 
+function sendJsonNoStore(res, statusCode, data) {
+  res.writeHead(statusCode, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+  res.end(JSON.stringify(data));
+}
+
 function redactSensitiveFields(obj) {
   if (!obj || typeof obj !== 'object') return obj;
   const sanitized = Array.isArray(obj) ? [] : {};
@@ -128,8 +179,20 @@ function redactSensitiveFields(obj) {
 }
 
 const server = http.createServer(async (req, res) => {
+  const pathOnly = req.url.split('?')[0];
+
+  // Remote MCP (OAuth from your identity provider): see docs/agent-native/REMOTE_MCP.md.
+  if (pathOnly === MCP_PATH) {
+    if (remoteMcp) return remoteMcp.handle(req, res);
+    return sendJsonNoStore(res, 404, { error: 'Remote MCP is off on this server. Agents on this machine use /api/mcp.' });
+  }
+  if (pathOnly.startsWith('/.well-known/oauth-protected-resource')) {
+    if (remoteMcp?.isMetadataPath(pathOnly)) return remoteMcp.handleMetadata(req, res);
+    return sendJsonNoStore(res, 404, { error: 'Not found' });
+  }
+
   // CORS Preflight
-  if (req.method === 'OPTIONS') {
+  if (req.method === 'OPTIONS' && !req.url.startsWith('/api/llm/') && !req.url.startsWith('/api/snapshot') && !req.url.startsWith('/api/mcp') && !req.url.startsWith('/api/agents/') && !req.url.startsWith('/api/ai/') && !req.url.startsWith('/api/auth/') && !req.url.startsWith('/api/files')) {
     res.writeHead(204, {
       'Access-Control-Allow-Origin': '*',
       'Access-Control-Allow-Headers': '*',
@@ -139,9 +202,30 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
+  // Snapshot from URL: fetches a page's HTML for the browser to turn into layers.
+  // Snapshot a website in a real browser (src/engine/importer/snapshot_render.js).
+  if (req.url.startsWith('/api/snapshot/render') && await handleRenderRequest(req, res)) return;
+  if (req.url === '/api/snapshot' || req.url.startsWith('/api/snapshot?') || req.url.startsWith('/api/snapshot/asset?') || req.url.startsWith('/api/snapshot/data?')) {
+    return handleSnapshotRequest(req, res);
+  }
+
+  // Real-Time Multi-User Collaboration API Endpoints (Section 7)
+  if (req.url.startsWith('/api/collab')) {
+    const parsedUrl = new URL(req.url, `http://${req.headers.host || '127.0.0.1:3001'}`);
+    let body = {};
+    if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method)) {
+      body = await parseJsonBody(req).catch(() => ({}));
+    }
+    const result = collabHub.handleHttpRequest(req, res, parsedUrl.pathname, parsedUrl.searchParams, body);
+    if (result) {
+      return sendJson(res, result.status, result.body);
+    }
+    return sendJson(res, 404, { success: false, message: 'Collab endpoint not found' });
+  }
+
   // Preview API Endpoints (Blueprint Section 11)
   if (req.url.startsWith('/api/preview')) {
-    const parsedUrl = new URL(req.url, `http://${req.headers.host || 'localhost:3000'}`);
+    const parsedUrl = new URL(req.url, `http://${req.headers.host || '127.0.0.1:3001'}`);
     const pathname = parsedUrl.pathname;
 
     try {
@@ -234,73 +318,39 @@ const server = http.createServer(async (req, res) => {
     }
   }
 
-  // Reverse proxy for DF-UX Intelligence Python FastAPI Backend (Port 8000)
-  if (req.url.startsWith('/api/v1')) {
-    const proxyReq = http.request(
-      `http://127.0.0.1:8000${req.url}`,
-      {
-        method: req.method,
-        headers: {
-          ...req.headers,
-          host: '127.0.0.1:8000'
-        }
-      },
-      (proxyRes) => {
-        res.writeHead(proxyRes.statusCode, {
-          ...proxyRes.headers,
-          'Access-Control-Allow-Origin': '*',
-          'Access-Control-Allow-Headers': '*',
-          'Access-Control-Allow-Methods': 'GET, POST, OPTIONS, PUT, DELETE'
-        });
-        proxyRes.pipe(res);
-      }
-    );
-    proxyReq.on('error', (err) => {
-      res.writeHead(503, {
-        'Content-Type': 'application/json',
-        'Access-Control-Allow-Origin': '*'
-      });
-      res.end(JSON.stringify({
-        error: 'DF-UX Intelligence Backend is unreachable on http://127.0.0.1:8000',
-        details: err.message,
-        hint: 'Start the Python FastAPI server with: cd LLM && ./.venv/bin/uvicorn app.main:app --port 8000'
-      }));
-    });
-    req.pipe(proxyReq);
+  // Streamable HTTP Gateway for DF-MCP Server (Specification Section 8)
+  // MCP (official SDK, Streamable HTTP): this machine only; every write goes through the patch service.
+  if (req.url === '/api/mcp' || req.url.startsWith('/api/mcp?')) {
+    return localMcp.handle(req, res);
+  }
+
+  // Review of agent work by the file's owner (owner key + same origin).
+  if (req.url.startsWith('/api/agents/') && await reviewApi(req, res)) return;
+
+  // Sign-in (OIDC) and AI connections: keys, chat, models, token calculator,
+  // OpenRouter OAuth. See src/ai/server/ai_api.js and identity.js.
+  if (await aiConnect.identity.handle(req, res)) return;
+  if (await aiConnect.api.handle(req, res)) return;
+  // Design files saved to DF_DESIGN_FILES_DIR (src/engine/server/design_files.js).
+  if (await designFiles.handle(req, res)) return;
+
+  // Which AI providers have a key in .env.local (never the key or endpoint).
+  if (req.url === '/api/ai/defaults') {
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ providers: publicProviderStatus(process.env) }));
     return;
   }
 
-  // Reverse proxy for Ollama local AI API (Llama 3.1)
-  if (req.url.startsWith('/api/ollama')) {
-    const targetPath = req.url.replace(/^\/api\/ollama/, '');
-    const proxyReq = http.request(
-      `http://127.0.0.1:11434${targetPath}`,
-      {
-        method: req.method,
-        headers: {
-          ...req.headers,
-          host: '127.0.0.1:11434'
-        }
-      },
-      (proxyRes) => {
-        res.writeHead(proxyRes.statusCode, {
-          ...proxyRes.headers,
-          'Access-Control-Allow-Origin': '*',
-          'Access-Control-Allow-Headers': '*',
-          'Access-Control-Allow-Methods': 'GET, POST, OPTIONS, PUT, DELETE'
-        });
-        proxyRes.pipe(res);
-      }
-    );
-    proxyReq.on('error', (err) => {
-      res.writeHead(502, {
-        'Content-Type': 'application/json',
-        'Access-Control-Allow-Origin': '*'
-      });
-      res.end(JSON.stringify({ error: 'Ollama is unreachable on http://127.0.0.1:11434', details: err.message }));
-    });
-    req.pipe(proxyReq);
-    return;
+  // Hosted AI gateway (Anthropic, OpenAI, Gemini, Mistral, ...): attaches the
+  // key from .env.local server-side. See src/ai/server/llm_gateway.js.
+  if (req.url.startsWith('/api/llm/')) {
+    try {
+      if (await handleLlmGateway(req, res, { resolveCredentials: aiConnect.api.gatewayCredentials, onUsage: aiConnect.api.gatewayUsage })) return;
+    } catch (err) {
+      if (!res.headersSent) res.writeHead(500, { 'Content-Type': 'application/json' });
+      if (!res.writableEnded) res.end(JSON.stringify({ error: `AI gateway error: ${err.message}` }));
+      return;
+    }
   }
 
   const requestPath = req.url.split('?')[0];
@@ -311,6 +361,11 @@ const server = http.createServer(async (req, res) => {
 
   // Directly serve stylesheets and font/image assets so browser receives pure MIME types without Vite wrapping
   if (requestPath.endsWith('.css') || req.headers.accept?.includes('text/css') || requestPath.endsWith('.woff2') || requestPath.endsWith('.woff') || requestPath.endsWith('.png') || requestPath.endsWith('.svg') || requestPath.endsWith('.ico')) {
+    serveStaticFile(req, res);
+    return;
+  }
+
+  if (!vite) {
     serveStaticFile(req, res);
     return;
   }
@@ -326,25 +381,50 @@ const server = http.createServer(async (req, res) => {
   });
 });
 
+// Shared files, owner-key hashes and share links live in .collab-data/ (git-ignored).
+// COLLAB_DATA_DIR moves it; COLLAB_DATA_DIR=off keeps everything in memory.
+const collabDataDir = process.env.COLLAB_DATA_DIR === 'off' ? null : path.resolve(__dirname, process.env.COLLAB_DATA_DIR || '.collab-data');
+const collabHub = new CollabHub(server, { path: '/ws/collab', dataDir: collabDataDir });
+// AI keys (encrypted), built-in usage and sign-in sessions; keys never reach the browser.
+const aiConnect = await createAiConnect({ dataDir: collabDataDir, rootDir: __dirname });
+const designFiles = createDesignFilesApi({ rootDir: __dirname, identity: aiConnect.identity });
+const agentPlatform = createAgentPlatform({ hub: collabHub });
+const localMcp = createLocalMcp({ platform: agentPlatform });
+const remoteConfig = remoteConfigFromEnv(process.env);
+if (remoteConfig.enabled && remoteConfig.problems.length) {
+  console.error(`Remote MCP is on (DF_REMOTE_MCP) but not set up:\n- ${remoteConfig.problems.join('\n- ')}`);
+  process.exit(1);
+}
+const remoteMcp = remoteConfig.enabled ? createRemoteMcp({ platform: agentPlatform, config: remoteConfig }) : null;
+const reviewApi = createReviewApi(agentPlatform, { remote: remoteMcp });
+for (const signal of ['SIGINT', 'SIGTERM']) {
+  process.once(signal, () => {
+    collabHub.flushAll();
+    Promise.allSettled([localMcp.closeAll(), remoteMcp?.closeAll()]).finally(() => process.exit(0));
+  });
+}
+
 let currentPort = PORT;
 
 function startServer(portToTry) {
   currentPort = portToTry;
-  server.listen(portToTry, '0.0.0.0', () => {
-    console.log(`⚡ DesignForge AI server running at http://localhost:${portToTry}/ and http://127.0.0.1:${portToTry}/`);
+  server.listen(portToTry, HOST, () => {
+    console.log(`⚡ DesignForge AI server running at http://localhost:${portToTry}/ and http://127.0.0.1:${portToTry}/${PRODUCTION ? ' (production build)' : ''}`);
+    if (remoteMcp) console.log(`   Remote MCP: ${remoteConfig.resource} (identity provider: ${remoteConfig.issuer})`);
   });
 }
 
 server.on('error', (err) => {
-  if (err.code === 'EADDRINUSE') {
+  if (err.code === 'EADDRINUSE' && !PRODUCTION) {
     currentPort += 1;
     console.warn(`⚠️ Port ${currentPort - 1} in use, trying port ${currentPort}...`);
     startServer(currentPort);
   } else {
     console.error('Server error:', err);
+    if (PRODUCTION) process.exit(1);
   }
 });
 
-server.on('close', () => vite.close());
+server.on('close', () => vite?.close());
 
 startServer(currentPort);

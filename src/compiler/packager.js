@@ -113,14 +113,28 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
 
   generateApp(components) {
     const imports = components.map(c => `import { ${c.name} } from './components/${c.name}';`).join('\n');
-    const sections = components.map(c => `        <section key="${c.name}" style={{ display: 'flex', justifyContent: 'center' }}>\n          <${c.name} />\n        </section>`).join('\n');
+    const pageEntries = components.map(c => `  ${JSON.stringify(c.rootNodeId)}: ${c.name}`).join(',\n');
+    const pagesType = this.typescript ? ': Record<string, React.FC>' : '';
+    const initialPage = JSON.stringify(components[0]?.rootNodeId || 'default');
 
     return `import React from 'react';
+import { InteractionProvider, useInteraction } from './lib/interactions';
 ${imports}
 
-export function App() {
+// Maps each top-level frame's node id to its compiled component, so
+// navigate()/openModal() calls from any component's interactions can
+// switch what's shown here instead of being silently inert.
+const PAGES${pagesType} = {
+${pageEntries}
+};
+
+function AppShell() {
+  const { currentPage, activeModal } = useInteraction();
+  const ActivePage = PAGES[currentPage] || Object.values(PAGES)[0];
+  const ActiveModal = activeModal ? PAGES[activeModal] : null;
+
   return (
-    <div style={{ minHeight: '100vh', backgroundColor: '#090d16', color: '#f8fafc', padding: '32px 20px', boxSizing: 'border-box' }}>
+    <div style={{ minHeight: '100vh', backgroundColor: '#090d16', color: '#f8fafc', padding: '32px 20px', boxSizing: 'border-box', position: 'relative' }}>
       <header style={{ maxWidth: '1200px', margin: '0 auto 32px auto', borderBottom: '1px solid #1e293b', paddingBottom: '16px' }}>
         <h1 style={{ fontSize: '22px', fontWeight: '800', margin: 0, color: '#38bdf8' }}>
           ${this.escapeJsx(this.doc.name)}
@@ -130,9 +144,22 @@ export function App() {
         </p>
       </header>
       <main style={{ maxWidth: '1440px', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '48px' }}>
-${sections}
+        {ActivePage ? <ActivePage /> : null}
       </main>
+      {ActiveModal ? (
+        <div style={{ position: 'fixed', inset: 0, background: 'rgba(9,13,22,0.72)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 50 }}>
+          <ActiveModal />
+        </div>
+      ) : null}
     </div>
+  );
+}
+
+export function App() {
+  return (
+    <InteractionProvider initialPage={${initialPage}}>
+      <AppShell />
+    </InteractionProvider>
   );
 }
 
@@ -201,13 +228,15 @@ All colors, spacing, and corner radii are bound to CSS variables defined in \`sr
 `;
   }
 
-  generateDesignMap(components, page) {
+  generateDesignMap(components, pages) {
     const nodeMap = {};
     const componentList = [];
     const ext = this.typescript ? 'tsx' : 'jsx';
+    const pageList = Array.isArray(pages) ? pages : [pages].filter(Boolean);
+    const allNodes = Object.assign({}, ...pageList.map(p => p?.nodes || {}));
 
     const traverse = (nodeId, compName, file) => {
-      const node = page?.nodes?.[nodeId];
+      const node = allNodes[nodeId];
       if (!node) return;
       nodeMap[node.id] = {
         id: node.id,
