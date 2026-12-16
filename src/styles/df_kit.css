@@ -516,3 +516,4 @@ textarea.df-insp-input { resize: vertical; line-height: 1.4; }
 .df-advanced { border-top: 1px solid var(--k-divider); padding-top: 10px; }
 .df-advanced > summary { cursor: pointer; font-weight: 600; color: var(--k-text-2); padding: 4px 0; }
 .df-advanced[open] > summary { margin-bottom: 8px; }
+.df-vendor-card a.df-btn { text-decoration: none; }
