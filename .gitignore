@@ -15,3 +15,8 @@ __pycache__
 
 # Live-collaboration server data: shared files, owner-key hashes, share links
 .collab-data/
+
+# Stray macOS temp files (not design files; kept on disk, never committed)
+ziOOaK27
+ziVCRpdW
+ziXQeivC
