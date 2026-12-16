@@ -98,6 +98,14 @@ function scheduleClose() {
   idleTimer.unref?.();
 }
 
+/** Closes the shared browser now (tests, server shutdown). */
+export async function closeSnapshotBrowser() {
+  clearTimeout(idleTimer);
+  const p = browserPromise;
+  browserPromise = null;
+  try { (await p)?.close(); } catch { /* not running */ }
+}
+
 async function slot() {
   if (running >= MAX_PARALLEL) await new Promise(r => waiting.push(r));
   running++;

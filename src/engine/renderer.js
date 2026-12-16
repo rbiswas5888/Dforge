@@ -15,6 +15,11 @@ import {
 } from './draw_effects.js';
 
 /** An offscreen 2D canvas (OffscreenCanvas where available). */
+// A stop whose color the canvas cannot read is skipped instead of failing the whole frame.
+function addStop(grad, offset, color) {
+  try { grad.addColorStop(offset, color); } catch { /* unsupported color */ }
+}
+
 function makeCanvas(width, height) {
   const w = Math.max(1, Math.ceil(width)); const h = Math.max(1, Math.ceil(height));
   if (typeof OffscreenCanvas !== 'undefined') return new OffscreenCanvas(w, h);
@@ -401,7 +406,7 @@ export class CanvasRenderer {
             );
             const stops = fill.stops || [{ offset: 0, color: fill.color || '#3b82f6' }, { offset: 1, color: '#8b5cf6' }];
             for (const s of stops) {
-              grad.addColorStop(Math.max(0, Math.min(1, s.offset)), s.color);
+              addStop(grad, Math.max(0, Math.min(1, s.offset)), s.color);
             }
             ctx.fillStyle = grad;
             ctx.fill();
@@ -416,7 +421,7 @@ export class CanvasRenderer {
               ctx.translate(cx, cy);
               ctx.scale(rx, ry);
               const grad = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
-              for (const s of stops) grad.addColorStop(Math.max(0, Math.min(1, s.offset)), s.color);
+              for (const s of stops) addStop(grad, Math.max(0, Math.min(1, s.offset)), s.color);
               ctx.fillStyle = grad;
               ctx.fill();
             }
@@ -428,7 +433,7 @@ export class CanvasRenderer {
               const grad = ctx.createConicGradient(Number.isFinite(fill.angle) ? (fill.angle - 90) * Math.PI / 180 : 0, cx, cy);
               const stops = fill.stops || [{ offset: 0, color: fill.color || '#3b82f6' }, { offset: 1, color: '#8b5cf6' }];
               for (const s of stops) {
-                grad.addColorStop(s.offset, s.color);
+                addStop(grad, s.offset, s.color);
               }
               ctx.fillStyle = grad;
               ctx.fill();
@@ -436,7 +441,7 @@ export class CanvasRenderer {
               const r = Math.max(bounds.width, bounds.height) / 2;
               const grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, Math.max(1, r));
               const stops = fill.stops || [{ offset: 0, color: fill.color || '#3b82f6' }, { offset: 1, color: '#8b5cf6' }];
-              for (const s of stops) grad.addColorStop(s.offset, s.color);
+              for (const s of stops) addStop(grad, s.offset, s.color);
               ctx.fillStyle = grad;
               ctx.fill();
             }
@@ -446,7 +451,7 @@ export class CanvasRenderer {
             const r = Math.hypot(bounds.width, bounds.height) / 2;
             const grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, Math.max(1, r));
             const stops = fill.stops || [{ offset: 0, color: fill.color || '#3b82f6' }, { offset: 1, color: '#8b5cf6' }];
-            for (const s of stops) grad.addColorStop(s.offset, s.color);
+            for (const s of stops) addStop(grad, s.offset, s.color);
             ctx.fillStyle = grad;
             ctx.fill();
           } else if (fill.type === 'image' || fill.type === 'video') {
@@ -1145,8 +1150,21 @@ export class CanvasRenderer {
       lines = lines.flatMap(line => wrapTextLine(ctx, line, bounds.width, t.textWrap || 'wrap'));
     }
     const lineHeight = size * (t.lineHeight || 1.3);
+    // fitWidth (snapshots): a line the canvas measures wider than its box is narrowed to fit,
+    // so imported text keeps the browser's width. Editing resizes the box, which undoes it.
+    const fit = t.fitWidth && t.autoResize === 'width' && bounds.width > 0;
     for (let i = 0; i < lines.length; i++) {
-      ctx.fillText(lines[i], textX, textY + i * lineHeight);
+      const y = textY + i * lineHeight;
+      const w = fit ? ctx.measureText(lines[i]).width : 0;
+      if (fit && w > bounds.width + 0.5) {
+        ctx.save();
+        ctx.translate(textX, y);
+        ctx.scale(bounds.width / w, 1);
+        ctx.fillText(lines[i], 0, 0);
+        ctx.restore();
+      } else {
+        ctx.fillText(lines[i], textX, y);
+      }
     }
     ctx.restore();
   }

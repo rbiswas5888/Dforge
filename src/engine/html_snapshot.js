@@ -189,13 +189,14 @@ export function boxesToLayers(page, opts = {}) {
           ...(t.fontStyle ? { fontStyle: t.fontStyle } : {}),
           ...(t.textDecoration ? { textDecoration: t.textDecoration } : {}),
           ...(t.textCase ? { textCase: t.textCase } : {}),
-          // A line in the browser stays one line here; canvas text measures a hair differently.
-          autoResize: t.wrap ? 'height' : 'width'
+          // The browser's line breaks are already in the text as line breaks, so the canvas, which
+          // measures a hair differently (no optical sizing, other hinting), never breaks a line again.
+          autoResize: 'width',
+          // Drawn no wider than the browser drew it (fonts there may use optical sizing the canvas lacks).
+          fitWidth: true
         }
       });
-      // The browser's line breaks are kept as line breaks; a little extra width stops the
-      // canvas, which measures text a hair differently, from breaking a line again.
-      const slack = t.wrap ? Math.max(6, Math.round(b.w * 0.04)) : 2;
+      const slack = 2;
       node.transform.width += slack;
       if (t.textAlign === 'center') node.transform.x -= slack / 2;
       else if (t.textAlign === 'right') node.transform.x -= slack;
@@ -215,8 +216,8 @@ export function boxesToLayers(page, opts = {}) {
       attach(node, parent);
     } else if (b.kind === 'svg') {
       const t = rel(b, parent);
-      // Transforms, masks, clips, filters and gradients are drawn exactly as a picture of the SVG.
-      const complex = /\stransform=|<(mask|clipPath|filter|linearGradient|radialGradient|pattern|text|image|foreignObject)\b/i.test(b.svg);
+      // Transforms, masks, clips, filters, gradients, even-odd holes and lab/oklch colors are drawn exactly as a picture of the SVG.
+      const complex = /\stransform=|fill-rule[=:]\s*"?evenodd|\b(ok)?l(ab|ch)\(|\bcolor\(|<(mask|clipPath|filter|linearGradient|radialGradient|pattern|text|image|foreignObject)\b/i.test(b.svg);
       try {
         if (complex) throw new Error('kept as a picture');
         const out = svgToLayers(b.svg, { at: { x: t.x, y: t.y }, size: { width: t.width, height: t.height }, name: b.name || 'Icon' });

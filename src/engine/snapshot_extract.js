@@ -30,12 +30,34 @@ export function extractPage(options = {}) {
   const MEDIA = new Set(['IMG', 'PICTURE', 'VIDEO', 'CANVAS', 'IFRAME', 'EMBED', 'OBJECT', 'INPUT', 'TEXTAREA', 'SELECT', 'svg', 'SVG']);
   const px = v => parseFloat(v) || 0;
   const round = v => Math.round(v * 100) / 100;
-  const transparent = c => !c || c === 'transparent' || /^rgba\([^)]*,\s*0\s*\)$/.test(c.replace(/\s+/g, ' ')) || /rgb\([^)]*\/\s*0\)/.test(c);
+  const transparent = c => !c || c === 'transparent' || /^rgba\([^)]*,\s*0\s*\)$/.test(c.replace(/\s+/g, ' ')) || /\/\s*0(\.0+)?\s*\)$/.test(c);
   const scrollX = win.scrollX || 0;
   const scrollY = win.scrollY || 0;
   const boxes = [];
   const fonts = new Map();
   let full = false;
+
+  // The text of a `content` value: strings, plus counter() read as the element's place among
+  // its like siblings (line numbers, numbered steps), which is how pages almost always use them.
+  const contentText = (content, el) => {
+    const tokens = content.match(/"(?:[^"\\]|\\.)*"|counters?\([^)]*\)|attr\([^)]*\)/g);
+    if (!tokens || tokens.join(' ').length < content.replace(/\s+/g, ' ').trim().length - 4) return null;
+    let out = '';
+    for (const tok of tokens) {
+      if (tok[0] === '"') out += tok.slice(1, -1).replace(/\\([0-9a-f]{1,6})\s?/gi, (_, h) => String.fromCodePoint(parseInt(h, 16))).replace(/\\(.)/g, '$1');
+      else if (/^attr/.test(tok)) out += el.getAttribute(tok.slice(5, -1).trim()) || '';
+      else {
+        let n = 1;
+        for (let s = el.previousElementSibling; s; s = s.previousElementSibling) if (s.tagName === el.tagName) n++;
+        const style = (/,\s*([a-z-]+)\s*\)$/.exec(tok) || [])[1] || 'decimal';
+        out += style === 'decimal-leading-zero' ? String(n).padStart(2, '0')
+          : style === 'lower-alpha' || style === 'lower-latin' ? String.fromCharCode(96 + ((n - 1) % 26) + 1)
+            : style === 'upper-alpha' || style === 'upper-latin' ? String.fromCharCode(64 + ((n - 1) % 26) + 1)
+              : style === 'none' ? '' : String(n);
+      }
+    }
+    return out;
+  };
 
   // ---- ::before / ::after become real elements, so they can be measured.
   if (options.materializePseudo !== false) {
@@ -55,10 +77,10 @@ export function extractPage(options = {}) {
           if (prop === 'content') continue;
           span.style.setProperty(prop, cs.getPropertyValue(prop));
         }
-        const str = /^"([\s\S]*)"$/.exec(content);
         const img = /^url\((["']?)(.*?)\1\)$/.exec(content);
-        if (str) {
-          span.textContent = str[1].replace(/\\([0-9a-f]{1,6})\s?/gi, (_, h) => String.fromCodePoint(parseInt(h, 16))).replace(/\\(.)/g, '$1');
+        const text = img ? null : contentText(content, el);
+        if (text !== null) {
+          span.textContent = text;
           // Icon fonts draw glyphs from the private use area; the canvas cannot, so they are captured as pictures.
           if (/[\uE000-\uF8FF]/.test(span.textContent)) span.setAttribute('data-df-icon', '');
         }
@@ -106,12 +128,19 @@ export function extractPage(options = {}) {
     return out;
   };
 
-  const COLOR_RE = /(rgba?\([^)]*\)|hsla?\([^)]*\)|#[0-9a-f]{3,8}\b|\b[a-z]+\b)/i;
+  const COLOR_RE = /((?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\((?:[^()]|\([^()]*\))*\)|#[0-9a-f]{3,8}\b|\b[a-z]+\b)/i;
+  const isColorWord = (w) => { try { return !!win.CSS?.supports?.('color', w); } catch { return false; } };
+  // The first color in a stop ("oklab(0.7 0 0 / 0.5) 40%"); a bare word only when it names a color.
+  const colorIn = (part) => {
+    const re = new RegExp(COLOR_RE.source, 'gi');
+    for (let m; (m = re.exec(part));) if (/\(|^#/.test(m[1]) || isColorWord(m[1])) return m;
+    return null;
+  };
   const stopsOf = (parts, angular = false) => {
     const stops = [];
     for (const part of parts) {
-      const m = COLOR_RE.exec(part);
-      if (!m || /^(to|at|circle|ellipse|closest|farthest|deg|turn)/i.test(m[1]) && !/^(rgb|hsl|#)/i.test(m[1])) continue;
+      const m = colorIn(part);
+      if (!m) continue;
       const rest = part.replace(m[1], '');
       const pos = /(-?[\d.]+)%/.exec(rest);
       const ang = angular && /(-?[\d.]+)(deg|turn|rad|grad)/.exec(rest);
@@ -143,10 +172,18 @@ export function extractPage(options = {}) {
     return { x: val(words[0], w), y: val(words[1], h) };
   };
 
+  // "in oklab", "in oklch longer hue": the color space to blend in (the canvas blends in sRGB).
+  const cleanHead = (parts) => {
+    // A color stop never holds the word "in", so a first part that does is the gradient's head.
+    if (!parts[0] || !/(^|\s)in\s+[a-z]/i.test(parts[0])) return parts;
+    const head = parts[0].replace(/\bin\s+[a-z-]+(\s+[a-z]+\s+hue)?/i, '').trim();
+    return head ? [head, ...parts.slice(1)] : parts.slice(1);
+  };
+
   const gradientOf = (layer, w, h) => {
     const lin = /^(repeating-)?linear-gradient\((.*)\)$/s.exec(layer);
     if (lin) {
-      const parts = splitTop(lin[2]);
+      const parts = cleanHead(splitTop(lin[2]));
       let angle = 180;
       const first = parts[0];
       const deg = /^(-?[\d.]+)(deg|turn|rad)$/.exec(first);
@@ -168,9 +205,9 @@ export function extractPage(options = {}) {
     }
     const rad = /^(repeating-)?radial-gradient\((.*)\)$/s.exec(layer);
     if (rad) {
-      const parts = splitTop(rad[2]);
+      const parts = cleanHead(splitTop(rad[2]));
       let shape = '';
-      if (parts[0] && !/^(rgb|hsl|#)/i.test(parts[0]) && /(circle|ellipse|at |closest|farthest|%|px)/.test(parts[0])) shape = parts.shift();
+      if (parts[0] && !colorIn(parts[0]) && /(circle|ellipse|at |closest|farthest|%|px)/.test(parts[0])) shape = parts.shift();
       const stops = stopsOf(parts);
       if (!stops) return null;
       const [size, at] = shape.split(/\bat\b/);
@@ -194,7 +231,7 @@ export function extractPage(options = {}) {
     }
     const con = /^(repeating-)?conic-gradient\((.*)\)$/s.exec(layer);
     if (con) {
-      const parts = splitTop(con[2]);
+      const parts = cleanHead(splitTop(con[2]));
       let head = '';
       if (parts[0] && /^(from|at)/.test(parts[0])) head = parts.shift();
       const stops = stopsOf(parts, true);
@@ -233,7 +270,7 @@ export function extractPage(options = {}) {
     if (!raw || raw === 'none') return [];
     return splitTop(raw).map(part => {
       if (/inset/.test(part)) return null;
-      const color = (COLOR_RE.exec(part) || ['rgba(0,0,0,0.25)'])[0];
+      const color = (colorIn(part) || ['rgba(0,0,0,0.25)'])[0];
       const nums = part.replace(color, '').match(/-?[\d.]+px|\b0\b/g)?.map(px) || [];
       return { type: 'drop-shadow', color, x: nums[0] || 0, y: nums[1] || 0, blur: nums[2] || 0, spread: nums[3] || 0 };
     }).filter(s => s && !transparent(s.color));
@@ -244,7 +281,7 @@ export function extractPage(options = {}) {
     if (!/inset/.test(cs.boxShadow || '')) return null;
     for (const part of splitTop(cs.boxShadow)) {
       if (!/inset/.test(part)) continue;
-      const color = (COLOR_RE.exec(part.replace('inset', '')) || [])[0];
+      const color = (colorIn(part.replace('inset', '')) || [])[0];
       const nums = part.replace('inset', '').replace(color || '', '').match(/-?[\d.]+px|\b0\b/g)?.map(px) || [];
       if (color && !transparent(color) && !nums[0] && !nums[1] && !nums[2] && nums[3] > 0) return { color, spread: nums[3], blur: 0, x: 0, y: 0 };
     }
@@ -554,13 +591,19 @@ export function extractPage(options = {}) {
     if (makeFrame) {
       const frame = {
         p: parent, kind: 'frame', name: isField ? (el.getAttribute('placeholder') || el.name || tag.toLowerCase()) : nameOf(el), tag: tag.toLowerCase(),
-        ...b, opacity, fills, radius: radiusOf(cs, b.w, b.h), shadows, clip: !!clip || extra.length > 0
+        ...b, opacity, fills, radius: radiusOf(cs, b.w, b.h), shadows, clip: !!clip
       };
       if (border && border.same) frame.stroke = { color: border.sides[0].color, width: border.sides[0].w, style: border.sides[0].style };
       const k = push(frame);
       if (k < 0) return;
       container = k;
-      for (const layer of extra) imageBox(layer.url, layer.rect, k, 'Background', 0);
+      if (extra.length) {
+        // Background pictures are cut to the box, but the box's children are not: when the box does
+        // not clip, the pictures sit in a clipping frame of their own, behind the children.
+        let holder = k;
+        if (!clip) holder = push({ p: k, kind: 'frame', name: 'Background', tag: 'background', ...b, rotation: 0, opacity: 1, fills: [], radius: frame.radius, shadows: [], clip: true });
+        if (holder >= 0) for (const layer of extra) imageBox(layer.url, layer.rect, holder, 'Background', 0);
+      }
       if (border && !border.same) {
         // Borders on some sides only (a rule under a header): thin rectangles along those edges.
         const [t, r, bo, l] = border.sides;

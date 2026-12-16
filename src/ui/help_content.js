@@ -323,7 +323,9 @@ export const HELP_SECTIONS = [
       ] },
       { h: 'Bring in existing designs' },
       { list: [
-        '**Snapshot from URL** (command palette): turns a live web page into editable layers.',
+        '**Snapshot from URL** (command palette, or right-click the canvas): opens the page in a real browser on the server, runs its scripts, and copies what it draws as editable frames, text, images and icons. It keeps the page fonts, gradients, borders, shadows and line breaks.',
+        'Video, maps and other embedded pages arrive as pictures. A page with thousands of elements can take up to a minute.',
+        'Without a browser on the server (for example in Docker), the page is copied from its HTML alone and its scripts do not run.',
         'Paste SVG or HTML copied from a browser, Figma or your code editor; it arrives as layers.'
       ] }
     ]

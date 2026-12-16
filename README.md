@@ -103,6 +103,19 @@ in the editor is never replaced. Files deleted in the app move to `.deleted/`.
 Settings shows **Saved to Local storage** when the folder is in use. On a shared
 server, each signed-in person gets `users/<id>/` inside the folder.
 
+## 🌐 Snapshot a website
+
+**Snapshot from URL** opens the page in headless Chrome on the server, so its
+scripts run. It then copies every box the browser draws into editable layers,
+along with the page's fonts. This needs Playwright, which `npm install`
+installs, and a browser: Google Chrome if it is installed, or else
+`npx playwright install chromium`.
+
+Every request the page makes goes through the server's guard. Private and
+metadata addresses are blocked, WebSockets are closed, and each snapshot is
+capped at 80 MB. Without a browser (for example in the Docker image), the
+snapshot falls back to the page's HTML alone, and its scripts do not run.
+
 ## 🤖 Connecting AI
 
 Every AI request goes through the server (`/api/ai/*` and `/api/llm/*`). Keys
