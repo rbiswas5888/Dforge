@@ -3,7 +3,45 @@
  * 60fps high performance rendering, viewport culling, guides, handles & hit-testing
  */
 
+import { filtersToCss } from './layer_filters.js';
+import { connectionHandle } from './prototype/connections.js';
 import { computeWorldBounds, computeGroupBounds } from './layout.js';
+import { wrapParagraph } from './text_wrap.js';
+import { parseSpecMarkdown, plainInline, specProgress } from './specs.js';
+import {
+  shapeSpine, variableWidthOutline, scatterStamps, stretchSlices, layoutTextOnPath,
+  normalizePattern, patternTileSize, drawPatternTile, normalizeNoise, noisePixels,
+  normalizeProgressiveBlur, progressiveBlurBands
+} from './draw_effects.js';
+
+/** An offscreen 2D canvas (OffscreenCanvas where available). */
+function makeCanvas(width, height) {
+  const w = Math.max(1, Math.ceil(width)); const h = Math.max(1, Math.ceil(height));
+  if (typeof OffscreenCanvas !== 'undefined') return new OffscreenCanvas(w, h);
+  if (typeof document !== 'undefined') { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
+  return null;
+}
+import { layoutGridGeometry, normalizeLayoutGrid, gridFill } from './layout_grids.js';
+import { isVectorNode, nodePathSegments, tracePath, anchorPoints } from './vector_path.js';
+
+
+// Page backgrounds that mean "not chosen": the canvas uses the theme colour.
+const DEFAULT_PAGE_BACKGROUNDS = new Set(['#090d16', '#0d0d0f', '']);
+/** A CSS font-family list for canvas: quoted, with a sans-serif fallback. */
+export function cssFontFamily(family) {
+  const value = String(family || 'Inter').trim();
+  if (value.includes(',')) return value;
+  const generic = /^(serif|sans-serif|monospace|cursive|fantasy|system-ui)$/i.test(value);
+  return generic ? value : `"${value.replace(/"/g, '')}", sans-serif`;
+}
+
+/**
+ * Splits one line of text into lines that fit `maxWidth`, breaking at spaces.
+ * `style` is the CSS text-wrap style: 'wrap' (greedy), 'balance' or 'pretty'.
+ */
+export function wrapTextLine(ctx, line, maxWidth, style = 'wrap') {
+  return wrapParagraph(text => ctx.measureText(text).width, line, maxWidth, style);
+}
 
 export class CanvasRenderer {
   constructor(canvasElement, commandEngine) {
@@ -22,12 +60,14 @@ export class CanvasRenderer {
     this.hoveredNodeId = null;
     this.snapGuides = [];
     this.marquee = null; // { startX, startY, currentX, currentY }
+    this.showPivotHandle = false; // pivot crosshair hidden by default (Figma parity)
     this.creationPreview = null;
     this.dpr = typeof window !== 'undefined' ? (window.devicePixelRatio || 1) : 1;
     this.outlineViewOnly = false; // Figma Cmd+Y wireframe mode
     this.showPixelGrid = false;   // Figma Shift+' pixel grid mode
     this.isVectorEditMode = false; // Figma Enter / P vector point editing mode
     this.mediaCache = new Map();
+    this.tileCache = new Map(); // pattern / noise / brush tiles by settings
 
     if (typeof window !== 'undefined') {
       this.setupResizeListener();
@@ -50,6 +90,15 @@ export class CanvasRenderer {
       window.addEventListener('resize', this.resize);
       this.resize();
     }
+  }
+
+  // The editor's own theme (body class), not anything stored in the document.
+  uiTheme() {
+    const cl = typeof document !== 'undefined' ? document.body.classList : null;
+    return {
+      isLight: Boolean(cl && (cl.contains('theme-axiom-light') || cl.contains('theme-light'))),
+      isHighContrast: Boolean(cl && cl.contains('theme-high-contrast'))
+    };
   }
 
   screenToCanvas(screenX, screenY) {
@@ -91,7 +140,12 @@ export class CanvasRenderer {
 
     const bounds = computeGroupBounds(page, page.rootIds);
     if (!bounds) return;
+    this.zoomToBounds(bounds, 1.2);
+  }
 
+  /** Centres the view on a canvas-space rectangle and zooms to fit it. */
+  zoomToBounds(bounds, maxZoom = 4) {
+    if (!bounds || !(bounds.width >= 0) || !(bounds.height >= 0)) return;
     const rect = this.canvas.getBoundingClientRect();
     const padding = 80;
     const availW = rect.width - padding * 2;
@@ -99,9 +153,9 @@ export class CanvasRenderer {
 
     const scaleX = availW / bounds.width;
     const scaleY = availH / bounds.height;
-    const fitZoom = Math.min(Math.min(scaleX, scaleY), 1.2);
+    const fitZoom = Math.min(Math.min(scaleX, scaleY), maxZoom);
 
-    this.zoom = Math.max(fitZoom, 0.2);
+    this.zoom = Math.min(Math.max(fitZoom, this.minZoom ?? 0.02), this.maxZoom ?? 64);
     this.panX = (rect.width - bounds.width * this.zoom) / 2 - bounds.x * this.zoom;
     this.panY = (rect.height - bounds.height * this.zoom) / 2 - bounds.y * this.zoom;
     this.render();
@@ -118,12 +172,13 @@ export class CanvasRenderer {
     const viewH = canvas.height / dpr;
 
     // 1. Clear background
-    const isLight = (this.engine.doc?.themeMode === 'light') || 
-      (typeof document !== 'undefined' && (document.body.classList.contains('theme-axiom-light') || document.body.classList.contains('theme-light')));
-    const isHighContrast = (this.engine.doc?.themeMode === 'high-contrast') || 
-      (typeof document !== 'undefined' && document.body.classList.contains('theme-high-contrast'));
+    const { isLight, isHighContrast } = this.uiTheme();
 
-    ctx.fillStyle = page.background || (isHighContrast ? '#000000' : (isLight ? '#E4E4E7' : '#0D0D0F'));
+    // The default page background follows the app theme, as Figma's canvas does;
+    // a colour the user picked is always used as is.
+    const themeCanvas = isHighContrast ? '#000000' : (isLight ? '#F0F0F2' : '#0D0D0F');
+    const background = page.background && !DEFAULT_PAGE_BACKGROUNDS.has(String(page.background).toLowerCase()) ? page.background : themeCanvas;
+    ctx.fillStyle = background;
     ctx.fillRect(0, 0, viewW, viewH);
 
     // 2. Draw Subtle Infinite Dot Grid
@@ -140,14 +195,21 @@ export class CanvasRenderer {
       this.renderNodeRecursive(ctx, page, rootId, boundsCache);
     }
 
-    // 4. Render 12-Column Layout Grid (if enabled)
-    this.drawLayoutGrid(ctx, page);
+    // 4. Layout grids (per frame, plus the optional default 12 columns)
+    this.drawLayoutGrid(ctx, page, boundsCache);
 
     // 5. Render Prototype Interaction Connectors
     this.drawPrototypeLinks(ctx, page, boundsCache);
+    this.drawConnectionHandle(ctx, page);
 
     // 6. Render Smart Snap Alignment Guides
     this.drawSnapGuides(ctx);
+
+    // 6.5 Render Persistent User Guides & Advanced Smart Redline Measurements
+    if (this.rulerEngine) {
+      this.rulerEngine.drawCanvasGuides(ctx);
+      this.rulerEngine.drawSmartMeasurements(ctx, page, boundsCache);
+    }
 
     // 7. Render Selection Overlays, Bounding Boxes & Resize Handles
     this.drawSelection(ctx, page, boundsCache);
@@ -161,9 +223,17 @@ export class CanvasRenderer {
     // 8. Render Collaborative / Review Comments
     this.drawComments(ctx);
 
+    // 8.5 Render Real-time Multiplayer Remote Collaborator Cursors & Selections
+    if (this.collabClient) {
+      this.collabClient.drawRemotePeers(ctx);
+    }
+
     // 9. Draw live shape creation preview
     if (this.creationPreview) {
       this.drawCreationPreview(ctx);
+    }
+    if (this.penPreview) {
+      this.drawPenPreview(ctx);
     }
 
     // 10. Draw Marquee Box if active
@@ -187,10 +257,11 @@ export class CanvasRenderer {
       ctx.ellipse(x + width / 2, y + height / 2, width / 2, height / 2, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
-    } else if (this.creationPreview.tool === 'line') {
+    } else if (this.creationPreview.tool === 'line' || this.creationPreview.tool === 'arrow') {
+      const { startX, startY, endX, endY } = this.creationPreview;
       ctx.beginPath();
-      ctx.moveTo(x, y + height / 2);
-      ctx.lineTo(x + width, y + height / 2);
+      ctx.moveTo(startX ?? x, startY ?? y);
+      ctx.lineTo(endX ?? x + width, endY ?? y + height);
       ctx.stroke();
     } else {
       ctx.fillRect(x, y, width, height);
@@ -224,10 +295,7 @@ export class CanvasRenderer {
     const offsetX = (this.panX % gridSize + gridSize) % gridSize;
     const offsetY = (this.panY % gridSize + gridSize) % gridSize;
 
-    const isLight = (this.engine.doc?.themeMode === 'light') || 
-      (typeof document !== 'undefined' && (document.body.classList.contains('theme-axiom-light') || document.body.classList.contains('theme-light')));
-    const isHighContrast = (this.engine.doc?.themeMode === 'high-contrast') || 
-      (typeof document !== 'undefined' && document.body.classList.contains('theme-high-contrast'));
+    const { isLight, isHighContrast } = this.uiTheme();
 
     ctx.fillStyle = isHighContrast 
       ? 'rgba(255, 255, 255, 0.22)' 
@@ -265,6 +333,14 @@ export class CanvasRenderer {
       ctx.globalCompositeOperation = node.style.blendMode;
     }
 
+    // Layer filters (blur, brightness, …). Canvas filters work in device
+    // pixels, so the blur radius follows the zoom. A parent's filters stay
+    // in force for its children: the child's are appended.
+    if (node.style?.filters && 'filter' in ctx) {
+      const own = filtersToCss(node.style.filters, (this.zoom || 1) * (this.dpr || 1));
+      if (own) ctx.filter = ctx.filter && ctx.filter !== 'none' ? `${ctx.filter} ${own}` : own;
+    }
+
     // Check if Frame requires title header rendered above it
     if (node.type === 'frame' && !node.parentId) {
       this.drawFrameHeader(ctx, node, bounds);
@@ -290,32 +366,13 @@ export class CanvasRenderer {
     // Draw Shape Geometry / Fill / Corner Radius
     const radius = node.style?.cornerRadius !== undefined ? node.style.cornerRadius : 0;
     ctx.beginPath();
-    if (node.type === 'ellipse') {
-      ctx.ellipse(
-        bounds.x + bounds.width / 2,
-        bounds.y + bounds.height / 2,
-        bounds.width / 2,
-        bounds.height / 2,
-        0, 0, Math.PI * 2
-      );
-    } else if (node.type === 'star') {
-      const cx = bounds.x + bounds.width / 2;
-      const cy = bounds.y + bounds.height / 2;
-      const outerR = Math.min(bounds.width, bounds.height) / 2;
-      const innerR = outerR * 0.45;
-      this.drawStarPath(ctx, cx, cy, 5, outerR, innerR);
-    } else if (node.type === 'polygon') {
-      const cx = bounds.x + bounds.width / 2;
-      const cy = bounds.y + bounds.height / 2;
-      const r = Math.min(bounds.width, bounds.height) / 2;
-      this.drawPolygonPath(ctx, cx, cy, 3, r);
-    } else if (node.type === 'line' || node.type === 'arrow') {
-      ctx.moveTo(bounds.x, bounds.y + bounds.height / 2);
-      ctx.lineTo(bounds.x + bounds.width, bounds.y + bounds.height / 2);
-    } else if (radius > 0 || (typeof radius === 'object' && radius !== null)) {
-      this.roundRectPath(ctx, bounds.x, bounds.y, bounds.width, bounds.height, radius);
-    } else {
-      ctx.rect(bounds.x, bounds.y, bounds.width, bounds.height);
+    this.buildShapePath(ctx, node, bounds, radius);
+
+    const effects = (node.style?.effects || []).filter(e => e && e.visible !== false);
+    if (!this.outlineViewOnly) {
+      for (const e of effects) if (e.type === 'progressive-blur' && e.mode === 'background') this.applyProgressiveBlur(ctx, node, bounds, e);
+      ctx.beginPath();
+      this.buildShapePath(ctx, node, bounds, radius);
     }
 
     // Outline View Mode (Figma Cmd+Y): skip fills and render wireframe stroke
@@ -335,10 +392,16 @@ export class CanvasRenderer {
             ctx.globalCompositeOperation = fill.blendMode;
           }
           if (fill.type === 'linear-gradient' || fill.type === 'gradient') {
-            const grad = ctx.createLinearGradient(bounds.x, bounds.y, bounds.x + bounds.width, bounds.y + bounds.height);
+            // Direction: optional from/to points as fractions of the layer box; else diagonal.
+            const from = fill.from || { x: 0, y: 0 };
+            const to = fill.to || { x: 1, y: 1 };
+            const grad = ctx.createLinearGradient(
+              bounds.x + from.x * bounds.width, bounds.y + from.y * bounds.height,
+              bounds.x + to.x * bounds.width, bounds.y + to.y * bounds.height
+            );
             const stops = fill.stops || [{ offset: 0, color: fill.color || '#3b82f6' }, { offset: 1, color: '#8b5cf6' }];
             for (const s of stops) {
-              grad.addColorStop(s.offset, s.color);
+              grad.addColorStop(Math.max(0, Math.min(1, s.offset)), s.color);
             }
             ctx.fillStyle = grad;
             ctx.fill();
@@ -384,6 +447,13 @@ export class CanvasRenderer {
           } else if (fill.type === 'image' || fill.type === 'video') {
             ctx.clip();
             this.drawMediaFill(ctx, fill, bounds);
+          } else if (fill.type === 'pattern') {
+            const pattern = this.patternFor(ctx, { color: fill.color, ...(fill.pattern || {}) }, page, node);
+            ctx.fillStyle = pattern || fill.pattern?.color || '#94a3b8';
+            ctx.fill();
+          } else if (fill.type === 'noise') {
+            const grain = this.noisePatternFor(ctx, { color: fill.color, ...(fill.noise || {}) });
+            if (grain) { ctx.fillStyle = grain; ctx.fill(); }
           } else {
             ctx.fillStyle = fill.color || '#334155';
             ctx.fill();
@@ -395,6 +465,26 @@ export class CanvasRenderer {
 
     // Reset shadow before stroke/clipping
     ctx.shadowColor = 'transparent';
+
+    // Grain effects sit on the fills, inside the shape (Figma's order: noise / texture, then strokes).
+    if (!this.outlineViewOnly) {
+      for (const e of effects) {
+        if (e.type !== 'noise' && e.type !== 'texture') continue;
+        const grain = this.noisePatternFor(ctx, e.type === 'texture' ? { kind: 'mono', density: 0.65, opacity: 0.25, ...e, size: Math.max(2, Number(e.size) || 4) } : e);
+        if (!grain) continue;
+        ctx.save();
+        ctx.beginPath();
+        this.buildShapePath(ctx, node, bounds, radius);
+        if (e.clipToShape !== false) ctx.clip();
+        if (e.type === 'texture' && 'filter' in ctx) ctx.filter = `blur(${Math.max(0.5, (Number(e.radius) || 1) * (this.zoom || 1))}px)`;
+        if (e.blendMode) ctx.globalCompositeOperation = e.blendMode;
+        ctx.fillStyle = grain;
+        ctx.fill();
+        ctx.restore();
+      }
+      ctx.beginPath();
+      this.buildShapePath(ctx, node, bounds, radius);
+    }
 
     // Strokes (Multi-stroke stack, alignments, per-side weights, caps, joins, dash patterns)
     if (node.style?.strokes && node.style.strokes.length > 0) {
@@ -416,7 +506,9 @@ export class CanvasRenderer {
         }
 
         const align = stroke.align || stroke.strokeAlign || 'center';
-        if (align === 'inside') {
+        if ((stroke.widthProfile || stroke.brush) && this.drawCustomStroke(ctx, page, node, bounds, stroke)) {
+          // drawn as variable width / brush (always centred on the path, as in Figma)
+        } else if (align === 'inside') {
           ctx.save();
           ctx.clip();
           ctx.lineWidth = (stroke.width || 1) * 2;
@@ -465,12 +557,17 @@ export class CanvasRenderer {
         ctx.restore();
       }
       ctx.setLineDash([]);
+      if (node.type === 'arrow' || node.arrowEnd) this.drawArrowHead(ctx, node, bounds);
     }
 
     // Text rendering
     if (node.type === 'text' && node.text) {
-      this.drawTextNode(ctx, node, bounds);
+      if (node.text.path) this.drawTextOnPath(ctx, page, node, bounds, boundsCache);
+      else this.drawTextNode(ctx, node, bounds);
     }
+
+    if (node.embed) this.drawEmbedBadge(ctx, node, bounds);
+    if (node.type === 'spec' && node.spec) this.drawSpecCard(ctx, page, node, bounds, boundsCache);
 
     // Clip children inside frames
     const shouldClip = node.type === 'frame' && node.clipContent !== false;
@@ -483,15 +580,385 @@ export class CanvasRenderer {
 
     // Render Children
     if (node.childIds && node.childIds.length > 0) {
+      // A mask layer clips the layers stacked above it, and is not drawn itself.
+      let masks = 0;
       for (const childId of node.childIds) {
+        const child = page.nodes[childId];
+        if (child?.isMask && child.visible !== false) {
+          const mb = computeWorldBounds(page, childId, boundsCache);
+          ctx.save();
+          masks++;
+          ctx.beginPath();
+          this.buildShapePath(ctx, child, mb);
+          ctx.clip();
+          continue;
+        }
         this.renderNodeRecursive(ctx, page, childId, boundsCache);
       }
+      while (masks-- > 0) ctx.restore();
     }
 
     if (shouldClip && (radius > 0 || typeof radius === 'object')) {
       ctx.restore();
     }
 
+    if (!this.outlineViewOnly) {
+      for (const e of effects) if (e.type === 'progressive-blur' && e.mode !== 'background') this.applyProgressiveBlur(ctx, node, bounds, e);
+    }
+
+    ctx.restore();
+  }
+
+  // ------------------------------------------------------------ Specs
+
+  /**
+   * A Markdown spec card: header with status and to-do progress, then the blocks.
+   * Dashed connectors run to the frames it is linked to.
+   */
+  drawSpecCard(ctx, page, node, bounds, boundsCache) {
+    const spec = node.spec;
+    const z = this.zoom || 1;
+    const pad = 16;
+    ctx.save();
+    // Links to the frames it describes.
+    ctx.strokeStyle = 'rgba(180, 140, 20, 0.7)';
+    ctx.lineWidth = 1.25 / z;
+    ctx.setLineDash([5 / z, 4 / z]);
+    for (const id of spec.linkedIds || []) {
+      if (!page.nodes[id]) continue;
+      const fb = computeWorldBounds(page, id, boundsCache);
+      const fx = fb.x + fb.width < bounds.x ? fb.x + fb.width : fb.x > bounds.x + bounds.width ? fb.x : fb.x + fb.width / 2;
+      ctx.beginPath();
+      ctx.moveTo(bounds.x, bounds.y + 22);
+      ctx.lineTo(fx, Math.min(Math.max(bounds.y + 22, fb.y), fb.y + fb.height));
+      ctx.stroke();
+    }
+    ctx.setLineDash([]);
+    ctx.beginPath();
+    ctx.rect(bounds.x, bounds.y, bounds.width, bounds.height);
+    ctx.clip();
+    // Header.
+    const status = spec.status || 'draft';
+    const statusColor = { draft: '#a16207', review: '#1d4ed8', approved: '#15803d' }[status] || '#a16207';
+    ctx.fillStyle = '#78350f';
+    ctx.font = `600 11px ${cssFontFamily('Inter')}`;
+    ctx.textBaseline = 'top';
+    ctx.textAlign = 'left';
+    ctx.fillText('SPEC', bounds.x + pad, bounds.y + 12);
+    ctx.fillStyle = statusColor;
+    ctx.fillText(status.toUpperCase(), bounds.x + pad + 40, bounds.y + 12);
+    const prog = specProgress(spec.markdown);
+    if (prog.total) {
+      ctx.textAlign = 'right';
+      ctx.fillStyle = '#78350f';
+      ctx.fillText(`${prog.done}/${prog.total} done`, bounds.x + bounds.width - pad, bounds.y + 12);
+      ctx.textAlign = 'left';
+    }
+    let y = bounds.y + 34;
+    const maxW = bounds.width - pad * 2;
+    const bottom = bounds.y + bounds.height - 8;
+    for (const b of parseSpecMarkdown(spec.markdown)) {
+      if (y > bottom) break;
+      if (b.type === 'hr') { ctx.fillStyle = '#e5d38a'; ctx.fillRect(bounds.x + pad, y + 6, maxW, 1); y += 14; continue; }
+      const size = { h1: 20, h2: 17, h3: 15 }[b.type] || (b.type === 'code' ? 12 : 13);
+      const weight = b.type.startsWith('h') ? '700' : '400';
+      ctx.font = `${weight} ${size}px ${b.type === 'code' ? 'ui-monospace, monospace' : cssFontFamily('Inter')}`;
+      ctx.fillStyle = b.type === 'quote' ? '#6b5a1f' : '#1f2937';
+      let indent = 0;
+      if (b.type === 'ul' || b.type === 'ol' || b.type === 'todo') {
+        indent = 18;
+        const mark = b.type === 'ul' ? '•' : b.type === 'ol' ? `${b.n}.` : null;
+        if (mark) ctx.fillText(mark, bounds.x + pad, y);
+        else {
+          ctx.strokeStyle = '#92400e'; ctx.lineWidth = 1;
+          ctx.strokeRect(bounds.x + pad + 0.5, y + 2.5, 11, 11);
+          if (b.checked) { ctx.beginPath(); ctx.moveTo(bounds.x + pad + 2.5, y + 8); ctx.lineTo(bounds.x + pad + 5.5, y + 11); ctx.lineTo(bounds.x + pad + 10, y + 4.5); ctx.stroke(); }
+        }
+      }
+      if (b.type === 'quote') { ctx.fillStyle = '#e5d38a'; ctx.fillRect(bounds.x + pad, y, 3, size * 1.45); ctx.fillStyle = '#6b5a1f'; indent = 12; }
+      const text = b.type === 'code' ? b.text : plainInline(b.text);
+      const lines = b.type === 'code' ? text.split('\n') : text.split('\n').flatMap(l => wrapTextLine(ctx, l, maxW - indent));
+      if (b.type === 'code') { ctx.fillStyle = 'rgba(120, 53, 15, 0.08)'; ctx.fillRect(bounds.x + pad - 4, y - 4, maxW + 8, lines.length * size * 1.45 + 8); ctx.fillStyle = '#1f2937'; }
+      if (b.type === 'todo' && b.checked) ctx.fillStyle = '#6b7280';
+      for (const line of lines) {
+        if (y > bottom) break;
+        ctx.fillText(line, bounds.x + pad + indent, y);
+        y += size * 1.45;
+      }
+      y += b.type.startsWith('h') ? 8 : b.type === 'code' ? 12 : 4;
+    }
+    ctx.restore();
+  }
+
+  // ------------------------------------------------------------ Draw tools and procedural effects
+
+  /** A cached CanvasPattern for a pattern fill (built-in tile, or another layer as the tile). */
+  patternFor(ctx, rawPattern, page, node) {
+    const p = normalizePattern(rawPattern);
+    let tile = null; let key = null;
+    if (p.shape === 'layer' && p.sourceNodeId && page?.nodes[p.sourceNodeId] && p.sourceNodeId !== node.id) {
+      const src = page.nodes[p.sourceNodeId];
+      // A layer cannot tile itself or one of its ancestors.
+      for (let cur = node; cur; cur = cur.parentId ? page.nodes[cur.parentId] : null) if (cur.id === src.id) return null;
+      const box = computeWorldBounds(page, src.id, new Map());
+      const size = patternTileSize(p, box);
+      key = `layer:${src.id}:${JSON.stringify(p)}:${JSON.stringify(src.style || {})}:${box.width}x${box.height}`;
+      tile = this.tileCache.get(key);
+      if (!tile) {
+        tile = makeCanvas(size.width, size.height);
+        const tctx = tile?.getContext('2d');
+        if (!tctx) return null;
+        tctx.scale(p.scale, p.scale);
+        tctx.translate(-box.x, -box.y);
+        const hidden = src.visible; src.visible = true;
+        const zoom = this.zoom; this.zoom = 1;
+        try { this.renderNodeRecursive(tctx, page, src.id, new Map()); } finally { src.visible = hidden; this.zoom = zoom; }
+        this.cacheTile(key, tile);
+      }
+    } else {
+      key = `pattern:${JSON.stringify(p)}`;
+      tile = this.tileCache.get(key);
+      if (!tile) {
+        const size = patternTileSize(p);
+        tile = makeCanvas(size.width, size.height);
+        const tctx = tile?.getContext('2d');
+        if (!tctx) return null;
+        drawPatternTile(tctx, p);
+        this.cacheTile(key, tile);
+      }
+    }
+    const pattern = ctx.createPattern?.(tile, 'repeat');
+    if (pattern && p.rotation && typeof DOMMatrix !== 'undefined' && pattern.setTransform) pattern.setTransform(new DOMMatrix().rotate(p.rotation));
+    return pattern || null;
+  }
+
+  /** A cached CanvasPattern of seeded grain. */
+  noisePatternFor(ctx, rawNoise) {
+    const n = normalizeNoise(rawNoise);
+    const key = `noise:${JSON.stringify(n)}`;
+    let tile = this.tileCache.get(key);
+    if (!tile) {
+      const size = 128;
+      tile = makeCanvas(size, size);
+      const tctx = tile?.getContext('2d');
+      if (!tctx || typeof ImageData === 'undefined') return null;
+      tctx.putImageData(new ImageData(noisePixels(size, size, n), size, size), 0, 0);
+      this.cacheTile(key, tile);
+    }
+    return ctx.createPattern?.(tile, 'repeat') || null;
+  }
+
+  cacheTile(key, tile) {
+    this.tileCache.set(key, tile);
+    if (this.tileCache.size > 64) this.tileCache.delete(this.tileCache.keys().next().value);
+  }
+
+  /** Rendered artwork of a layer (brush source), cached by its style and size. */
+  layerArt(page, nodeId) {
+    const src = page?.nodes[nodeId];
+    if (!src) return null;
+    const box = computeWorldBounds(page, src.id, new Map());
+    const key = `art:${src.id}:${JSON.stringify(src.style || {})}:${JSON.stringify(src.vectorPaths || '')}:${box.width}x${box.height}`;
+    let art = this.tileCache.get(key);
+    if (!art) {
+      art = makeCanvas(box.width, box.height);
+      const actx = art?.getContext('2d');
+      if (!actx) return null;
+      actx.translate(-box.x, -box.y);
+      const hidden = src.visible; src.visible = true;
+      const zoom = this.zoom; this.zoom = 1;
+      try { this.renderNodeRecursive(actx, page, src.id, new Map()); } finally { src.visible = hidden; this.zoom = zoom; }
+      this.cacheTile(key, art);
+    }
+    return { canvas: art, width: box.width, height: box.height };
+  }
+
+  /**
+   * Variable-width strokes (width profiles) and brushes. Returns false when the layer has
+   * no path to follow, so the normal stroke is drawn instead.
+   */
+  drawCustomStroke(ctx, page, node, bounds, stroke) {
+    const spines = shapeSpine(node, bounds, Math.max(1, 3 / (this.zoom || 1)));
+    if (!spines.length) return false;
+    const weight = Math.max(0.5, Number(stroke.width) || 1);
+    const brush = stroke.brush || null;
+    ctx.save();
+    ctx.setLineDash([]);
+    for (const spine of spines) {
+      if (brush?.type === 'scatter') {
+        const art = brush.sourceNodeId ? this.layerArt(page, brush.sourceNodeId) : null;
+        const size = Math.max(1, Number(brush.size) || weight * 4);
+        for (const st of scatterStamps(spine, { spacing: Number(brush.spacing) || size * 1.25, scale: 1, scaleJitter: Number(brush.scaleJitter) || 0, rotate: brush.rotate !== false, rotationJitter: Number(brush.rotationJitter) || 0, offsetJitter: Number(brush.offsetJitter) || 0, seed: brush.seed || 3 })) {
+          ctx.save();
+          ctx.translate(st.x, st.y);
+          ctx.rotate(st.angle);
+          ctx.scale(st.scale, st.scale);
+          if (art) {
+            const k = size / Math.max(art.width, art.height);
+            ctx.drawImage(art.canvas, -art.width * k / 2, -art.height * k / 2, art.width * k, art.height * k);
+          } else {
+            ctx.fillStyle = stroke.color || '#3b82f6';
+            ctx.beginPath(); ctx.arc(0, 0, size / 2, 0, Math.PI * 2); ctx.fill();
+          }
+          ctx.restore();
+        }
+      } else if (brush?.type === 'stretch' && brush.sourceNodeId) {
+        const art = this.layerArt(page, brush.sourceNodeId);
+        if (!art) continue;
+        const thickness = Math.max(1, Number(brush.size) || weight * 4);
+        for (const sl of stretchSlices(spine, Math.max(8, Math.round(spine.length / 2)))) {
+          ctx.save();
+          ctx.translate(sl.x, sl.y);
+          ctx.rotate(sl.angle);
+          ctx.drawImage(art.canvas, sl.sx * art.width, 0, Math.max(1, sl.sw * art.width), art.height, 0, -thickness / 2, sl.length + 0.6, thickness);
+          ctx.restore();
+        }
+      } else {
+        // Width profile (or a built-in stretch brush such as 'ink' without artwork).
+        const profile = stroke.widthProfile || (brush?.type === 'stretch' ? (brush.profile || 'ink') : 'uniform');
+        const outline = variableWidthOutline(spine, weight, profile, { wiggle: Number(stroke.wiggle) || 0, frequency: Number(stroke.frequency) || 0, seed: stroke.seed || 7 });
+        if (outline.length < 3) continue;
+        ctx.fillStyle = stroke.color || '#3b82f6';
+        ctx.beginPath();
+        outline.forEach((pt, i) => (i ? ctx.lineTo(pt.x, pt.y) : ctx.moveTo(pt.x, pt.y)));
+        ctx.closePath();
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+    return true;
+  }
+
+  /**
+   * Text on a path: `text.path = { sourceNodeId, startOffset, align, side, baselineShift }`
+   * follows another layer's outline; `{ shape: 'circle' }` follows this layer's own box.
+   */
+  drawTextOnPath(ctx, page, node, bounds, boundsCache) {
+    const t = node.text;
+    const cfg = t.path || {};
+    const source = cfg.sourceNodeId ? page.nodes[cfg.sourceNodeId] : null;
+    const spine = source
+      ? shapeSpine(source, computeWorldBounds(page, source.id, boundsCache))[0]
+      : shapeSpine({ type: cfg.shape === 'line' ? 'line' : 'ellipse' }, bounds)[0];
+    if (!spine) return this.drawTextNode(ctx, node, bounds);
+    ctx.save();
+    ctx.fillStyle = t.color || '#f8fafc';
+    const size = t.fontSize || 16;
+    ctx.font = `${t.fontWeight || '400'} ${size}px ${cssFontFamily(t.fontFamily)}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = cfg.side === 'below' ? 'top' : 'alphabetic';
+    const { glyphs } = layoutTextOnPath(String(t.content || '').replace(/\n/g, ' '), spine, ch => ctx.measureText(ch).width, {
+      startOffset: cfg.startOffset ?? 0, align: cfg.align || 'start', side: cfg.side || 'above',
+      baselineShift: Number(cfg.baselineShift) || 0, letterSpacing: Number(t.letterSpacing) || 0
+    });
+    for (const g of glyphs) {
+      ctx.save();
+      ctx.translate(g.x, g.y);
+      ctx.rotate(g.angle);
+      ctx.fillText(g.ch, 0, 0);
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
+  /**
+   * Progressive blur: the area under (background) or of (layer) the layer is blurred in
+   * bands whose radius runs from startRadius to endRadius along the start→end direction.
+   */
+  applyProgressiveBlur(ctx, node, bounds, rawEffect) {
+    const e = normalizeProgressiveBlur(rawEffect);
+    if (!('filter' in ctx) || !ctx.getTransform || (!e.startRadius && !e.endRadius)) return;
+    const m = ctx.getTransform();
+    if (Math.abs(m.b) > 1e-6 || Math.abs(m.c) > 1e-6) return; // rotated layers: skipped (no axis-aligned copy)
+    const scale = m.a || 1;
+    const pad = Math.max(e.startRadius, e.endRadius) * 2;
+    const dx = Math.floor(m.a * (bounds.x - pad) + m.e); const dy = Math.floor(m.d * (bounds.y - pad) + m.f);
+    const dw = Math.ceil(m.a * (bounds.width + pad * 2)); const dh = Math.ceil(m.d * (bounds.height + pad * 2));
+    const canvas = ctx.canvas;
+    if (!canvas || dw <= 0 || dh <= 0) return;
+    const copy = makeCanvas(dw, dh);
+    const cctx = copy?.getContext('2d');
+    if (!cctx) return;
+    cctx.drawImage(canvas, dx, dy, dw, dh, 0, 0, dw, dh);
+    for (const band of progressiveBlurBands(bounds, e, 12)) {
+      if (band.radius <= 0.05) continue;
+      ctx.save();
+      ctx.beginPath();
+      band.polygon.forEach((pt, i) => (i ? ctx.lineTo(pt.x, pt.y) : ctx.moveTo(pt.x, pt.y)));
+      ctx.closePath();
+      ctx.clip();
+      ctx.beginPath();
+      if (e.mode === 'background') this.buildShapePath(ctx, node, bounds);
+      else ctx.rect(bounds.x, bounds.y, bounds.width, bounds.height);
+      ctx.clip();
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.globalAlpha = 1;
+      ctx.shadowColor = 'transparent';
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.filter = `blur(${band.radius * scale}px)`;
+      ctx.drawImage(copy, dx, dy);
+      ctx.restore();
+    }
+  }
+
+  /** Adds the node's outline to the current path (shared by fills, strokes and masks). */
+  buildShapePath(ctx, node, bounds, radius = node.style?.cornerRadius ?? 0) {
+    if (node.type === 'ellipse') {
+      ctx.ellipse(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2, bounds.width / 2, bounds.height / 2, 0, 0, Math.PI * 2);
+    } else if (node.type === 'star') {
+      const outerR = Math.min(bounds.width, bounds.height) / 2;
+      this.drawStarPath(ctx, bounds.x + bounds.width / 2, bounds.y + bounds.height / 2, node.starPoints || 5, outerR, outerR * (node.starInnerRadius || 0.45));
+    } else if (node.type === 'polygon') {
+      this.drawPolygonPath(ctx, bounds.x + bounds.width / 2, bounds.y + bounds.height / 2, node.polygonSides || 3, Math.min(bounds.width, bounds.height) / 2);
+    } else if (isVectorNode(node)) {
+      tracePath(ctx, nodePathSegments(node, bounds));
+    } else if (node.type === 'line' || node.type === 'arrow') {
+      ctx.moveTo(bounds.x, bounds.y + bounds.height / 2);
+      ctx.lineTo(bounds.x + bounds.width, bounds.y + bounds.height / 2);
+    } else if (radius > 0 || (typeof radius === 'object' && radius !== null)) {
+      this.roundRectPath(ctx, bounds.x, bounds.y, bounds.width, bounds.height, radius);
+    } else {
+      ctx.rect(bounds.x, bounds.y, bounds.width, bounds.height);
+    }
+  }
+
+  drawArrowHead(ctx, node, bounds) {
+    const stroke = (node.style?.strokes || []).find(item => item.visible !== false);
+    const width = stroke?.width || 2;
+    const size = Math.max(8, width * 4);
+    const x = bounds.x + bounds.width, y = bounds.y + bounds.height / 2;
+    ctx.save();
+    ctx.fillStyle = stroke?.color || '#94a3b8';
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x - size, y - size / 2);
+    ctx.lineTo(x - size, y + size / 2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
+  /** Pen / pencil path being drawn, with its anchors and the rubber-band segment. */
+  drawPenPreview(ctx) {
+    const { segments = [], cursor, closing } = this.penPreview;
+    const px = 1 / this.zoom;
+    ctx.save();
+    ctx.strokeStyle = '#0d99ff';
+    ctx.lineWidth = 1.5 * px;
+    ctx.beginPath();
+    tracePath(ctx, segments);
+    const last = [...segments].reverse().find(s => s.cmd !== 'Z');
+    if (cursor && last) ctx.lineTo(cursor.x, cursor.y);
+    ctx.stroke();
+    if (this.penPreview.showAnchors !== false) {
+      for (const [i, a] of anchorPoints(segments).entries()) {
+        ctx.beginPath();
+        ctx.arc(a.x, a.y, (i === 0 && closing ? 5 : 3.5) * px, 0, Math.PI * 2);
+        ctx.fillStyle = '#ffffff';
+        ctx.fill();
+        ctx.stroke();
+      }
+    }
     ctx.restore();
   }
 
@@ -657,20 +1124,58 @@ export class CanvasRenderer {
     ctx.fillStyle = t.color || '#f8fafc';
     const weight = t.fontWeight || '400';
     const size = t.fontSize || 16;
-    const family = t.fontFamily || 'Inter, sans-serif';
-    ctx.font = `${weight} ${size}px ${family}`;
+    ctx.font = `${weight} ${size}px ${cssFontFamily(t.fontFamily)}`;
     ctx.textAlign = t.textAlign || 'left';
     ctx.textBaseline = 'top';
+    if ('letterSpacing' in ctx) ctx.letterSpacing = `${Number(t.letterSpacing) || 0}px`;
 
     const textX = t.textAlign === 'center' ? bounds.x + bounds.width / 2 :
                   t.textAlign === 'right' ? bounds.x + bounds.width : bounds.x;
     const textY = bounds.y;
 
-    // Handle single or multiline text
-    const lines = String(t.content || '').split('\n');
+    // Line breaks, plus wrapping at the box width for fixed-width text
+    // (autoResize 'height' or 'fixed', as in Figma).
+    let lines = String(t.content || '').split('\n');
+    if ((t.autoResize === 'height' || t.autoResize === 'fixed') && bounds.width > 0) {
+      lines = lines.flatMap(line => wrapTextLine(ctx, line, bounds.width, t.textWrap || 'wrap'));
+    }
     const lineHeight = size * (t.lineHeight || 1.3);
     for (let i = 0; i < lines.length; i++) {
       ctx.fillText(lines[i], textX, textY + i * lineHeight);
+    }
+    ctx.restore();
+  }
+
+  /** Poster overlay for YouTube / Vimeo / Lottie / Rive / video layers (they play in the prototype). */
+  drawEmbedBadge(ctx, node, bounds) {
+    const e = node.embed;
+    const label = { youtube: 'YouTube', vimeo: 'Vimeo', lottie: 'Lottie', rive: 'Rive', video: 'Video' }[e.kind] || 'Embed';
+    const accent = { youtube: '#ff0033', vimeo: '#1ab7ea', lottie: '#00ddb3', rive: '#e5e7eb', video: '#94a3b8' }[e.kind] || '#94a3b8';
+    const { x, y, width: w, height: h } = bounds;
+    ctx.save();
+    ctx.globalAlpha = 1;
+    ctx.filter = 'none';
+    const r = Math.max(10, Math.min(36, Math.min(w, h) * 0.14));
+    const cx = x + w / 2, cy = y + h / 2;
+    ctx.fillStyle = 'rgba(0,0,0,0.55)';
+    ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = accent;
+    ctx.beginPath();
+    ctx.moveTo(cx - r * 0.35, cy - r * 0.5); ctx.lineTo(cx + r * 0.55, cy); ctx.lineTo(cx - r * 0.35, cy + r * 0.5);
+    ctx.closePath(); ctx.fill();
+    const fs = Math.max(9, Math.min(13, h * 0.06));
+    ctx.font = `600 ${fs}px Inter, system-ui, sans-serif`;
+    const tw = ctx.measureText(label).width;
+    ctx.fillStyle = 'rgba(0,0,0,0.6)';
+    ctx.beginPath(); this.roundRectPath(ctx, x + 8, y + 8, tw + 14, fs + 10, 6); ctx.fill();
+    ctx.fillStyle = '#ffffff'; ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
+    ctx.fillText(label, x + 15, y + 8 + (fs + 10) / 2);
+    if (!(node.style?.fills || []).some(f => f.type === 'image')) {
+      ctx.fillStyle = 'rgba(255,255,255,0.7)';
+      ctx.font = `400 ${Math.max(9, fs - 1)}px Inter, system-ui, sans-serif`;
+      const short = String(e.url || '').replace(/^https?:\/\/(www\.)?/, '');
+      ctx.textAlign = 'center';
+      ctx.fillText(short.length > 48 ? short.slice(0, 45) + '…' : short, cx, Math.min(y + h - fs, cy + r + fs * 1.4));
     }
     ctx.restore();
   }
@@ -807,27 +1312,81 @@ export class CanvasRenderer {
     ctx.restore();
   }
 
-  drawLayoutGrid(ctx, page) {
-    if (!this.showLayoutGrid) return;
-    for (const rootId of page.rootIds) {
-      const node = page.nodes[rootId];
-      if (!node || node.type !== 'frame') continue;
-      const t = node.transform || { x: 0, y: 0, width: 1440, height: 900 };
-      const columns = 12;
-      const margin = 32;
-      const gutter = 20;
-      const availW = t.width - margin * 2;
-      const colW = (availW - (columns - 1) * gutter) / columns;
-      if (colW <= 0) continue;
+  /**
+   * Layout grids. Each frame draws its own `layoutGrids` (hidden with ⌃G via
+   * `layoutGridsHidden`). With the page-level "Show 12-column grid" option on,
+   * top-level frames without grids of their own show a default 12 columns.
+   */
+  drawLayoutGrid(ctx, page, boundsCache = new Map()) {
+    if (this.layoutGridsHidden || this.outlineViewOnly) return;
+    const fallback = this.showLayoutGrid ? [{ type: 'columns', count: 12, margin: 32, gutter: 20, color: '#EF4444', opacity: 0.08 }] : null;
+    for (const node of Object.values(page.nodes)) {
+      if (!node || node.type !== 'frame' || node.visible === false || node.hidden) continue;
+      const own = Array.isArray(node.layoutGrids) && node.layoutGrids.length ? node.layoutGrids : null;
+      const grids = own || (!node.parentId ? fallback : null);
+      if (!grids) continue;
+      const box = computeWorldBounds(page, node.id, boundsCache);
+      if (!box || box.width <= 0 || box.height <= 0) continue;
 
       ctx.save();
-      ctx.fillStyle = 'rgba(239, 68, 68, 0.08)'; // Figma translucent red grid column
-      for (let c = 0; c < columns; c++) {
-        const colX = t.x + margin + c * (colW + gutter);
-        ctx.fillRect(colX, t.y, colW, t.height);
+      ctx.beginPath();
+      ctx.rect(box.x, box.y, box.width, box.height);
+      ctx.clip();
+      for (const grid of grids) {
+        if (grid.visible === false) continue;
+        const geo = layoutGridGeometry(grid, box);
+        const g = normalizeLayoutGrid(grid);
+        if (geo.kind === 'bands') {
+          ctx.fillStyle = gridFill(g.color, g.opacity);
+          for (const r of geo.rects) ctx.fillRect(r.x, r.y, r.width, r.height);
+        } else {
+          ctx.strokeStyle = gridFill(g.color, Math.min(1, g.opacity * 2));
+          ctx.lineWidth = 1 / this.zoom;
+          ctx.beginPath();
+          for (const x of geo.xs) { ctx.moveTo(x, box.y); ctx.lineTo(x, box.y + box.height); }
+          for (const y of geo.ys) { ctx.moveTo(box.x, y); ctx.lineTo(box.x + box.width, y); }
+          ctx.stroke();
+        }
       }
       ctx.restore();
     }
+  }
+
+  /** Prototype mode: the draggable handle and the connection being dragged. */
+  drawConnectionHandle(ctx, page) {
+    if (!this.showPrototypeLinks) return;
+    const pending = this.pendingConnection;
+    const selected = this.engine?.getSelection() || [];
+    const sourceId = pending?.sourceId || (selected.length === 1 ? selected[0] : null);
+    const handle = sourceId && connectionHandle(page, sourceId);
+    if (!handle) return;
+
+    const px = 1 / this.zoom;
+    ctx.save();
+    ctx.strokeStyle = '#0d99ff';
+    ctx.fillStyle = '#0d99ff';
+    ctx.lineWidth = 2 * px;
+    if (pending) {
+      const bend = Math.max(60 * px, Math.abs(pending.x - handle.x) / 2);
+      ctx.beginPath();
+      ctx.moveTo(handle.x, handle.y);
+      ctx.bezierCurveTo(handle.x + bend, handle.y, pending.x - bend, pending.y, pending.x, pending.y);
+      ctx.stroke();
+      const b = pending.targetId && computeWorldBounds(page, pending.targetId, new Map());
+      if (b) ctx.strokeRect(b.x, b.y, b.width, b.height);
+    }
+    ctx.beginPath();
+    ctx.arc(handle.x, handle.y, 7 * px, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 1.5 * px;
+    ctx.beginPath();
+    ctx.moveTo(handle.x - 3.5 * px, handle.y);
+    ctx.lineTo(handle.x + 3.5 * px, handle.y);
+    ctx.moveTo(handle.x, handle.y - 3.5 * px);
+    ctx.lineTo(handle.x, handle.y + 3.5 * px);
+    ctx.stroke();
+    ctx.restore();
   }
 
   drawPrototypeLinks(ctx, page, boundsCache) {
@@ -875,7 +1434,9 @@ export class CanvasRenderer {
       if (!srcBounds) continue;
       const isSelected = selectedIds.includes(id);
 
-      for (const interaction of node.interactions) {
+      for (const [interactionIndex, interaction] of node.interactions.entries()) {
+        // The connection being dragged is drawn by drawConnectionHandle instead.
+        if (this.pendingConnection?.sourceId === id && this.pendingConnection.editIndex === interactionIndex) continue;
         const targetId = interaction.targetId || interaction.destinationFrameId || interaction.overlayFrameId;
         if (!targetId || !page.nodes[targetId]) continue;
         const targetBounds = computeWorldBounds(page, targetId, boundsCache);
@@ -1011,7 +1572,18 @@ export class CanvasRenderer {
       this.drawDimensionBadge(ctx, bounds, Math.round(bounds.width), Math.round(bounds.height));
 
       // Draw Handles (Circular anchor points in Vector Edit Mode, 8-point resize box in Object Mode)
-      if (this.isVectorEditMode) {
+      if (this.isVectorEditMode && isVectorNode(node)) {
+        const px = 1 / this.zoom;
+        ctx.strokeStyle = '#0d99ff';
+        ctx.lineWidth = 1 * px;
+        for (const a of anchorPoints(nodePathSegments(node, bounds))) {
+          ctx.beginPath();
+          ctx.arc(a.x, a.y, 4 * px, 0, Math.PI * 2);
+          ctx.fillStyle = a.index === this.vectorEditActiveIndex ? '#0d99ff' : '#ffffff';
+          ctx.fill();
+          ctx.stroke();
+        }
+      } else if (this.isVectorEditMode) {
         // Vector Edit Mode (Figma P / Enter on vector)
         const pointRadius = 4 / this.zoom;
         const vertices = [
@@ -1053,7 +1625,10 @@ export class CanvasRenderer {
           ctx.strokeRect(c.x - halfSize, c.y - halfSize, handleSize, handleSize);
         }
 
-        // Draw 9-Point Transform Pivot / Reference Point (Section 8 & 32.7)
+        // Transform pivot is only drawn when explicitly enabled (e.g. while the
+        // pivot is being edited); Figma shows plain handles and lets the whole
+        // box be dragged to move.
+        if (this.showPivotHandle) {
         const px = node.transform?.pivot?.x !== undefined ? node.transform.pivot.x : 0.5;
         const py = node.transform?.pivot?.y !== undefined ? node.transform.pivot.y : 0.5;
         const pivotX = bounds.x + bounds.width * px;
@@ -1078,6 +1653,7 @@ export class CanvasRenderer {
         ctx.lineWidth = 1 / this.zoom;
         ctx.stroke();
         ctx.restore();
+        }
       }
 
       ctx.restore();
@@ -1218,37 +1794,45 @@ export class CanvasRenderer {
     return Math.hypot(canvasX - pivotX, canvasY - pivotY) <= threshold;
   }
 
+  // A comment is shown unless it is resolved and resolved threads are hidden.
+  isCommentVisible(c, pageId) {
+    if (c.pageId && c.pageId !== pageId) return false;
+    return !c.resolved || this.showResolvedComments || c.id === this.activeCommentId;
+  }
+
   drawComments(ctx) {
-    const comments = this.engine.doc?.comments;
-    if (!comments || comments.length === 0) return;
+    const comments = this.engine.doc?.comments || [];
+    const draft = this.commentDraft;
+    if (!comments.length && !draft) return;
     const pageId = this.engine.getActivePage()?.id;
 
-    ctx.save();
-    for (let i = 0; i < comments.length; i++) {
-      const c = comments[i];
-      if (c.pageId && c.pageId !== pageId) continue;
-
-      const size = 26 / this.zoom;
-      const x = c.x;
-      const y = c.y;
-
-      // Pin shadow
-      ctx.shadowColor = 'rgba(0,0,0,0.4)';
+    // Figma-style speech-bubble pin: round with a pointed bottom-left corner at (x, y).
+    const pin = (x, y, fill, active) => {
+      const size = (active ? 30 : 26) / this.zoom;
+      ctx.save();
+      ctx.shadowColor = 'rgba(0,0,0,0.35)';
       ctx.shadowBlur = 8 / this.zoom;
-      ctx.shadowOffsetY = 4 / this.zoom;
-
-      // Pin circle
-      ctx.fillStyle = c.resolved ? '#10b981' : '#f59e0b';
+      ctx.shadowOffsetY = 3 / this.zoom;
+      ctx.fillStyle = fill;
       ctx.beginPath();
-      ctx.arc(x, y, size / 2, 0, Math.PI * 2);
+      ctx.moveTo(x, y);
+      ctx.lineTo(x, y - size / 2);
+      ctx.arc(x + size / 2, y - size / 2, size / 2, Math.PI, Math.PI / 2, false);
+      ctx.closePath();
       ctx.fill();
-
-      ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = 2 / this.zoom;
-      ctx.stroke();
-
-      // Pin Number/Icon
       ctx.shadowColor = 'transparent';
+      ctx.strokeStyle = active ? '#6366f1' : '#ffffff';
+      ctx.lineWidth = (active ? 3 : 2) / this.zoom;
+      ctx.stroke();
+      ctx.restore();
+      return { cx: x + size / 2, cy: y - size / 2, size };
+    };
+
+    ctx.save();
+    comments.forEach((c, i) => {
+      if (!this.isCommentVisible(c, pageId)) return;
+      const active = c.id === this.activeCommentId;
+      const { cx, cy, size } = pin(c.x, c.y, c.resolved ? '#10b981' : '#f59e0b', active);
       ctx.fillStyle = '#ffffff';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
@@ -1258,14 +1842,34 @@ export class CanvasRenderer {
         ctx.lineCap = 'round';
         ctx.lineJoin = 'round';
         ctx.beginPath();
-        ctx.moveTo(x - size * 0.18, y);
-        ctx.lineTo(x - size * 0.03, y + size * 0.16);
-        ctx.lineTo(x + size * 0.22, y - size * 0.16);
+        ctx.moveTo(cx - size * 0.18, cy);
+        ctx.lineTo(cx - size * 0.03, cy + size * 0.16);
+        ctx.lineTo(cx + size * 0.22, cy - size * 0.16);
         ctx.stroke();
       } else {
-        ctx.font = `600 ${Math.max(11 / this.zoom, 8)}px Inter, sans-serif`;
-        ctx.fillText(`${i + 1}`, x, y);
+        ctx.font = `700 ${Math.max(11 / this.zoom, 8)}px Inter, sans-serif`;
+        ctx.fillText(`${i + 1}`, cx, cy + 0.5 / this.zoom);
       }
+      // Reply count bubble.
+      const replies = Array.isArray(c.messages) ? c.messages.length - 1 : 0;
+      if (replies > 0) {
+        const r = 7 / this.zoom;
+        ctx.fillStyle = '#4f46e5';
+        ctx.beginPath();
+        ctx.arc(cx + size / 2, cy - size / 2, r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.font = `700 ${Math.max(9 / this.zoom, 6)}px Inter, sans-serif`;
+        ctx.fillText(replies > 9 ? '9+' : `${replies}`, cx + size / 2, cy - size / 2 + 0.5 / this.zoom);
+      }
+    });
+    if (draft && (!draft.pageId || draft.pageId === pageId)) {
+      const { cx, cy } = pin(draft.x, draft.y, '#6366f1', true);
+      ctx.fillStyle = '#ffffff';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = `700 ${Math.max(14 / this.zoom, 9)}px Inter, sans-serif`;
+      ctx.fillText('+', cx, cy);
     }
     ctx.restore();
   }
@@ -1274,15 +1878,15 @@ export class CanvasRenderer {
     const comments = this.engine.doc?.comments;
     if (!comments) return null;
     const pageId = this.engine.getActivePage()?.id;
-    const radius = 16 / this.zoom;
-
-    for (const c of comments) {
-      if (c.pageId && c.pageId !== pageId) continue;
-      const dist = Math.hypot(canvasX - c.x, canvasY - c.y);
-      if (dist <= radius) {
-        return c;
-      }
+    const size = 28 / this.zoom;
+    // Topmost (last drawn) first.
+    for (let i = comments.length - 1; i >= 0; i--) {
+      const c = comments[i];
+      if (!this.isCommentVisible(c, pageId)) continue;
+      // The pin body sits up and to the right of its point.
+      if (canvasX >= c.x - 2 / this.zoom && canvasX <= c.x + size && canvasY >= c.y - size && canvasY <= c.y + 2 / this.zoom) return c;
     }
     return null;
   }
+
 }

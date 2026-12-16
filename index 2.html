@@ -1,0 +1,2684 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DesignForge AI — Professional AI-Native Design Platform & React Compiler</title>
+  <meta name="description"
+    content="Professional Figma-grade AI-native design platform with infinite canvas, contextual properties, native AI assistant, markdown parser, and deterministic React compiler.">
+
+  <!-- Brand Favicon & Icons -->
+  <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">
+  <link rel="icon" type="image/png" sizes="64x64" href="assets/logo-64.png">
+  <link rel="apple-touch-icon" sizes="192x192" href="assets/logo-192.png">
+
+  <!-- Modern Typography -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&family=Outfit:wght@400;600;700&family=Playfair+Display:wght@600;700&display=swap"
+    rel="stylesheet">
+
+  <link rel="stylesheet" href="src/styles/designforge.css">
+  <link rel="stylesheet" href="src/styles/tailwind.css">
+  <link rel="stylesheet" href="src/styles/mcp.css">
+  <link rel="stylesheet" href="src/styles/design_system.css">
+  <link rel="stylesheet" href="src/styles/axiom_layout.css">
+  <link rel="stylesheet" href="src/styles/figma_modals.css">
+  <link rel="stylesheet" href="src/styles/workspace.css">
+  <link rel="stylesheet" href="src/styles/auth.css">
+  <link rel="stylesheet" href="src/styles/workspace_light.css">
+  <link rel="stylesheet" href="src/styles/theme_a11y.css">
+  <link rel="stylesheet" href="src/styles/ui3.css">
+</head>
+
+<body class="theme-axiom-dark">
+  <div class="app-container">
+    <!-- Top Application Bar (A. Global Command Bar - Section 3.1 & 3.3) -->
+    <header class="top-bar global-command-bar">
+      <div class="top-bar-left command-bar-left">
+        <div class="brand-badge axiom-brand-badge" id="brandLogoBtn" title="Open DesignForge projects" role="button" tabindex="0">
+          <img src="assets/logo-64.png" alt="DesignForge Logo" class="brand-logo-img axiom-spark-icon" width="24" height="24">
+        </div>
+
+        <!-- Application Desktop Menus -->
+        <nav class="app-menu-bar">
+          <div class="menu-item" data-menu="file">
+            <button class="menu-btn">File</button>
+            <div class="dropdown-menu">
+              <button class="dropdown-item" id="menuNewProject">New Project</button>
+              <button class="dropdown-item" id="menuOpenProject">Open Project (.dforge)...</button>
+              <button class="dropdown-item" id="menuImportDesign">Import Design (Sketch, XD, Figma, SVG)... (⇧⌘I)</button>
+              <button class="dropdown-item" id="menuSaveProject">Save Project (⌘S)</button>
+              <button class="dropdown-item" id="menuVersionHistory">Version History…</button>
+              <div class="dropdown-divider"></div>
+              <button class="dropdown-item" id="menuExportReact">Export to React & TypeScript (⌘⇧E)</button>
+              <button class="dropdown-item" id="menuExportSvg">Export Selection as SVG</button>
+              <button class="dropdown-item" id="menuExportPng">Export Selection as PNG</button>
+            </div>
+          </div>
+
+          <div class="menu-item" data-menu="edit">
+            <button class="menu-btn">Edit</button>
+            <div class="dropdown-menu">
+              <button class="dropdown-item" id="menuUndo">Undo (⌘Z)</button>
+              <button class="dropdown-item" id="menuRedo">Redo (⌘⇧Z)</button>
+              <div class="dropdown-divider"></div>
+              <button class="dropdown-item" id="menuCut">Cut (⌘X)</button>
+              <button class="dropdown-item" id="menuCopy">Copy (⌘C)</button>
+              <button class="dropdown-item" id="menuPaste">Paste (⌘V)</button>
+              <button class="dropdown-item" id="menuDuplicate">Duplicate (⌘D)</button>
+              <button class="dropdown-item" id="menuDelete">Delete (⌫)</button>
+              <button class="dropdown-item" id="menuSelectAll">Select All (⌘A)</button>
+              <button class="dropdown-item" id="menuBulkRename">Rename Layers... (⌘R)</button>
+              <div class="dropdown-divider"></div>
+              <button class="dropdown-item" id="menuMissingFonts">Missing Fonts... (Figma)</button>
+            </div>
+          </div>
+
+          <div class="menu-item" data-menu="view">
+            <button class="menu-btn">View</button>
+            <div class="dropdown-menu">
+              <button class="dropdown-item" id="menuZoomIn">Zoom In (⌘+)</button>
+              <button class="dropdown-item" id="menuZoomOut">Zoom Out (⌘-)</button>
+              <button class="dropdown-item" id="menuZoomFit">Zoom to Fit (⇧1)</button>
+              <button class="dropdown-item" id="menuZoom100">Zoom to 100% (⌘0)</button>
+              <div class="dropdown-divider"></div>
+              <button class="dropdown-item" id="menuToggleGrid">Toggle Grid (⌘')</button>
+              <button class="dropdown-item" id="menuToggleRulers">Toggle Rulers (⇧R)</button>
+              <button class="dropdown-item" id="menuOutlineView">Toggle Outline View (⌘Y)</button>
+              <button class="dropdown-item" id="menuPixelGrid">Toggle Pixel Grid (⇧')</button>
+              <button class="dropdown-item" id="menuToggleLayoutGrids" role="menuitemcheckbox" aria-checked="true">Layout Grids (⌃G)</button>
+            </div>
+          </div>
+
+          <div class="menu-item" data-menu="object">
+            <button class="menu-btn">Object</button>
+            <div class="dropdown-menu">
+              <button class="dropdown-item" id="menuGroup">Group Selection (⌘G)</button>
+              <button class="dropdown-item" id="menuUngroup">Ungroup (⌘⇧G)</button>
+              <div class="dropdown-divider"></div>
+              <button class="dropdown-item" id="menuBooleanUnion">Boolean Union</button>
+              <button class="dropdown-item" id="menuBooleanSubtract">Boolean Subtract</button>
+              <button class="dropdown-item" id="menuBooleanIntersect">Boolean Intersect</button>
+              <button class="dropdown-item" id="menuBooleanExclude">Boolean Exclude</button>
+              <div class="dropdown-divider"></div>
+              <button class="dropdown-item" id="menuBringForward">Bring Forward</button>
+              <button class="dropdown-item" id="menuSendBackward">Send Backward</button>
+              <button class="dropdown-item" id="menuBringToFront">Bring to Front</button>
+              <button class="dropdown-item" id="menuSendToBack">Send to Back</button>
+            </div>
+          </div>
+
+          <div class="menu-item" data-menu="arrange">
+            <button class="menu-btn">Arrange</button>
+            <div class="dropdown-menu">
+              <button class="dropdown-item" id="menuAlignLeft">Align Left</button>
+              <button class="dropdown-item" id="menuAlignCenter">Align Horizontal Center</button>
+              <button class="dropdown-item" id="menuAlignRight">Align Right</button>
+              <button class="dropdown-item" id="menuAlignTop">Align Top</button>
+              <button class="dropdown-item" id="menuAlignMiddle">Align Vertical Middle</button>
+              <button class="dropdown-item" id="menuAlignBottom">Align Bottom</button>
+              <div class="dropdown-divider"></div>
+              <button class="dropdown-item" id="menuDistributeH">Distribute Horizontally</button>
+              <button class="dropdown-item" id="menuDistributeV">Distribute Vertically</button>
+            </div>
+          </div>
+
+          <div class="menu-item" data-menu="components">
+            <button class="menu-btn">Components</button>
+            <div class="dropdown-menu">
+              <button class="dropdown-item" id="menuCreateComponent">Create Component (⌥⌘K)</button>
+              <button class="dropdown-item" id="menuDetachInstance">Detach Instance</button>
+              <button class="dropdown-item" id="menuResetOverrides">Reset Overrides</button>
+              <div class="dropdown-divider"></div>
+              <button class="dropdown-item" id="menuAddAutoLayout">Add Auto Layout (⇧A)</button>
+              <button class="dropdown-item" id="menuRemoveAutoLayout">Remove Auto Layout (⌥⇧A)</button>
+            </div>
+          </div>
+
+          <div class="menu-item" data-menu="mcp">
+            <button class="menu-btn">MCP</button>
+            <div class="dropdown-menu">
+              <button class="dropdown-item" id="menuOpenMcpHub">MCP Hub & Registry (⌘⌥⇧M)</button>
+              <button class="dropdown-item" id="menuMcpTools">Browse Discovered Tools</button>
+              <button class="dropdown-item" id="menuMcpPermissions">Review Approvals & Scopes</button>
+              <div class="dropdown-divider"></div>
+              <button class="dropdown-item" id="menuMcpWorkflow">Run Markdown → React Workflow</button>
+            </div>
+          </div>
+
+          <div class="menu-item" data-menu="help">
+            <button class="menu-btn">Help</button>
+            <div class="dropdown-menu">
+              <button class="dropdown-item" id="menuHelpCenter">Help Center</button>
+              <button class="dropdown-item" id="menuOpenLearn">Tutorials & Learning Center</button>
+              <button class="dropdown-item" id="menuStartTour">Start Interactive Tour</button>
+              <div class="dropdown-divider"></div>
+              <button class="dropdown-item" id="menuShortcuts">Keyboard Shortcuts (?)</button>
+              <button class="dropdown-item" id="menuAudit">Audit Design (WCAG & Spacing)</button>
+            </div>
+          </div>
+        </nav>
+
+        <input type="text" class="project-title-input" id="projectTitleInput" value="Untitled Experience"
+          title="Rename project">
+      </div>
+
+      <div class="top-bar-center">
+        <div class="mode-switcher" id="topBarModeSwitcher">
+          <button class="mode-tab active" data-mode="design" id="tabModeDesign" title="Design Canvas Mode (⌥1)">Design</button>
+          <button class="mode-tab" data-mode="design-system" id="tabModeDesignSystem" title="Design System & Tokens (⌥2)">Design System</button>
+          <button class="mode-tab" data-mode="code" id="tabModeCode" title="Code & Export (⌥4)">Code</button>
+        </div>
+      </div>
+
+      <div class="top-bar-right">
+        <!-- 1. Workspace Pod: Status, Projects, Search -->
+        <div class="top-bar-cluster" id="clusterWorkspace">
+          <div class="save-badge" id="saveBadge" title="Storage Status">
+            <span class="dot"></span>
+            <span id="saveStatusText">Saved locally</span>
+          </div>
+          <button class="missing-fonts-top-badge" id="btnTopMissingFontsBadge" style="display: none;" title="Missing fonts detected in document" type="button">
+            <span data-icon="AlertTriangle"></span> Missing fonts (<span id="topMissingFontsCount">0</span>)
+          </button>
+          <button class="menu-dropdown-btn workspace-top-action" id="btnWorkspaceDashboard" type="button" title="Open Workspace Projects">Projects</button>
+          <button class="menu-dropdown-btn workspace-top-action" id="btnTopbarProjectCrumb" type="button" title="View containing project in Workspace" style="display: none;"><span data-icon="Folder" data-icon-size="13"></span> <span id="topbarProjectCrumbName">Project</span></button>
+          <button class="menu-dropdown-btn workspace-top-action" id="btnQuickFileSwitcher" type="button" title="Switch design file (⌘P)">Switch file</button>
+          <button class="menu-dropdown-btn cmd-palette-trigger" id="btnOpenCommandPalette" title="Open Command Palette (⌘K)">
+            <span class="cmd-k-badge">⌘K</span>
+            <span class="cmd-k-text">Find anything...</span>
+          </button>
+        </div>
+
+        <div class="shelf-divider top-cluster-divider"></div>
+
+        <!-- 2. View & Canvas Controls Pod -->
+        <div class="top-bar-cluster" id="clusterView">
+          <button class="btn-icon" id="btnUndo" title="Undo (⌘Z)"><span data-icon="Undo2"></span></button>
+          <button class="btn-icon" id="btnRedo" title="Redo (⌘⇧Z)"><span data-icon="Redo2"></span></button>
+
+          <div class="zoom-pill">
+            <button class="btn-icon-sm" id="btnZoomOut" title="Zoom Out (⌘-)"><span data-icon="ZoomOut"></span></button>
+            <span id="zoomPercentText" class="zoom-value" title="Zoom to 100% (⌘0)">85%</span>
+            <button class="btn-icon-sm" id="btnZoomIn" title="Zoom In (⌘+)"><span data-icon="ZoomIn"></span></button>
+            <button class="btn-icon-sm" id="btnZoomFit" title="Zoom to Fit (⇧1)"><span data-icon="Frame"></span></button>
+          </div>
+
+          <button class="btn-icon" id="btnToggleTheme" title="Toggle Light / Dark / High-Contrast Mode"
+            style="font-size: 13px;"><span id="themeModeIcon" data-icon="Moon"></span></button>
+        </div>
+
+        <div class="shelf-divider top-cluster-divider"></div>
+
+        <!-- 3. Actions & Collaboration Pod -->
+        <div class="top-bar-cluster" id="clusterActions">
+          <div id="collaboratorAvatarsContainer" style="display: flex; align-items: center; margin-right: 4px;"></div>
+          <button class="menu-dropdown-btn" id="btnTopShare" style="background: rgba(99, 102, 241, 0.15); color: var(--brand-accent-soft); border: 1px solid rgba(99, 102, 241, 0.3); font-weight: 600;" title="Share & Collaborate with Team"><span data-icon="UsersRound"></span> Share</button>
+          <button class="menu-dropdown-btn btn-play-header" id="btnPlayProtoTop" title="Play Prototype (⌥⌘P)"><span data-icon="Play"></span> Play</button>
+
+          <details class="top-action-menu">
+            <summary class="top-action-menu-trigger" title="Document, preview, collaboration, and design tools">More
+              <span data-icon="ChevronDown" data-icon-size="14"></span>
+            </summary>
+            <div class="top-action-menu-panel">
+              <div class="top-action-menu-section" id="responsiveAppMenuSection">
+                <span class="top-action-menu-heading">Menu</span>
+              </div>
+              <div class="top-action-menu-section" id="responsiveWorkspaceSection">
+                <span class="top-action-menu-heading">View & Modes</span>
+              </div>
+              <div class="top-action-menu-section">
+                <span class="top-action-menu-heading">Preview & inspect</span>
+                <button class="top-action-menu-item" id="btnMobilePreviewQr"><span data-icon="Tablet"></span> Mobile Preview</button>
+                <div id="devModeBadge">DEV MODE</div>
+                <button class="top-action-menu-item" id="btnOpenLinter"><span data-icon="Zap"></span> Design Linter</button>
+              </div>
+              <div class="top-action-menu-section">
+                <span class="top-action-menu-heading">Workspace & Settings</span>
+                <button class="top-action-menu-item" id="btnOpenWorkspaceSettings" type="button" title="Profile and settings"><span data-icon="Settings"></span> Settings</button>
+              </div>
+            </div>
+          </details>
+
+          <button class="btn-icon workspace-top-action" id="btnWorkspaceProfile" type="button" title="Open profile"><span data-icon="UserRound"></span></button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Document Tabs Bar (Figma-Inspired Multi-File Navigation - Part 2 §5) -->
+    <nav class="editor-tab-bar" id="editorTabBar" aria-label="Open documents">
+      <div class="editor-tabs-scroll" id="editorTabsScroll">
+        <!-- Rendered dynamically by App -->
+      </div>
+      <button class="btn-new-tab" id="btnNewDocumentTab" title="New Design Document (⌘N)" type="button">＋</button>
+    </nav>
+
+    <!-- Main 3-Column Workspace with Axiom Geography (Section 3.1) -->
+    <main class="main-workspace axiom-workspace-body">
+      <!-- B. Left Sidebar: Navigator Panel (272px wide, resizable) (Section 3.5) -->
+      <aside class="left-sidebar axiom-navigator" id="leftNavigatorSidebar">
+        <div class="sidebar-tabs navigator-tabs">
+          <button class="sidebar-tab-btn nav-tab-btn active" data-tab="layers">Layers</button>
+          <button class="sidebar-tab-btn nav-tab-btn" data-tab="assets">Assets</button>
+          <button class="sidebar-tab-btn nav-tab-btn" data-tab="pages">Pages</button>
+        </div>
+
+        <!-- 1. Layers Tab -->
+        <div class="sidebar-content" id="tabLayers">
+          <div class="sidebar-search-box">
+            <input type="text" class="sidebar-search-input" id="layerSearchInput" placeholder="Search layers...">
+          </div>
+          <div id="layersTreeList"></div>
+        </div>
+
+        <!-- 2. Assets Tab -->
+        <div class="sidebar-content" id="tabAssets" style="display: none; padding: 12px;">
+          <!-- Component Library -->
+          <div class="asset-section-header">
+            <span>Component Library</span>
+          </div>
+          <div class="asset-items-list" id="assetsComponentList">
+            <div class="asset-card" data-component="button-primary">
+              <div class="asset-card-title"><span data-icon="Box" data-icon-size="13"></span> Button / Primary</div>
+              <div class="asset-card-desc">Interactive CTA button with Auto-Layout</div>
+              <button class="btn-insert-asset" data-action="insert-component" data-type="button">Insert</button>
+            </div>
+            <div class="asset-card" data-component="card-stat">
+              <div class="asset-card-title"><span data-icon="Box" data-icon-size="13"></span> Card / Metric Stat</div>
+              <div class="asset-card-desc">KPI Metric card with trend badge</div>
+              <button class="btn-insert-asset" data-action="insert-component" data-type="card">Insert</button>
+            </div>
+            <div class="asset-card" data-component="row-transaction">
+              <div class="asset-card-title"><span data-icon="Box" data-icon-size="13"></span> Row / Transaction</div>
+              <div class="asset-card-desc">Ledger record row with status tag</div>
+              <button class="btn-insert-asset" data-action="insert-component" data-type="row">Insert</button>
+            </div>
+          </div>
+
+          <!-- Components from the selected design systems (rendered by app.renderAssetsLibraries) -->
+          <div id="assetsLibrarySections"></div>
+
+          <!-- Icons & Vector Shapes -->
+          <div class="asset-section-header" style="margin-top: 16px;">
+            <span>Vector Shapes & Icons</span>
+          </div>
+          <div class="shapes-quick-grid">
+            <button class="shape-grid-btn" data-insert-shape="star" title="Insert Star"><span data-icon="Star"></span> Star</button>
+            <button class="shape-grid-btn" data-insert-shape="polygon" title="Insert Polygon"><span data-icon="Triangle"></span> Polygon</button>
+            <button class="shape-grid-btn" data-insert-shape="line" title="Insert Line"><span data-icon="Minus"></span> Line</button>
+            <button class="shape-grid-btn" data-insert-shape="image" title="Insert Image Box"><span data-icon="Image"></span> Image</button>
+          </div>
+
+          <!-- Design Tokens & Variables -->
+          <div class="asset-section-header" style="margin-top: 16px;">
+            <span>Design Tokens & Variables</span>
+            <button class="btn-icon-xs" id="btnAddTokenBtn" title="Add design token">+</button>
+          </div>
+          <div id="tokensTreeList"></div>
+        </div>
+
+        <!-- 3. Pages Tab -->
+        <div class="sidebar-content" id="tabPages" style="display: none; padding: 12px;">
+          <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px;">
+            <span style="font-size: 11px; font-weight: 700; color: var(--text-dim); text-transform: uppercase;">Document
+              Pages</span>
+            <button class="menu-dropdown-btn" id="btnAddNewPage" style="font-size: 11px; color: var(--brand-accent-soft);">+
+              Add Page</button>
+          </div>
+          <div id="pagesListContainer" class="pages-list-container"></div>
+        </div>
+      </aside>
+
+      <!-- Center Infinite Canvas Workspace -->
+      <section class="canvas-wrapper" id="canvasWrapper">
+        <!-- Top Canvas Coordinate Ruler -->
+        <div class="canvas-ruler horizontal" id="canvasRulerH"></div>
+        <!-- Left Canvas Coordinate Ruler -->
+        <div class="canvas-ruler vertical" id="canvasRulerV"></div>
+
+        <canvas id="canvas2d"></canvas>
+
+        <!-- Bottom Dock: modes and grouped canvas tools -->
+        <nav class="tool-shelf" aria-label="Editor tools">
+          <!-- Select & Canvas Tools Pod -->
+          <div class="tool-pod" id="toolPodSelect">
+            <button class="tool-btn active" data-tool="select" title="Move / Select (V)">
+              <span data-icon="MousePointer2"></span>
+            </button>
+            <button class="tool-btn" data-tool="hand" title="Hand / Pan Canvas (H or hold Space)">
+              <span data-icon="Hand"></span>
+            </button>
+          </div>
+
+          <div class="shelf-divider"></div>
+
+          <!-- Creation & Vector Tools Pod -->
+          <div class="tool-pod" id="toolPodCreate">
+            <div class="tool-menu-group" data-tool-group="frame,section,slice">
+              <button class="tool-btn group-primary" data-tool="frame" title="Frame (F)">
+                <span data-icon="Frame"></span>
+              </button>
+              <button class="tool-group-toggle" type="button" aria-label="More frame tools" aria-expanded="false"><span data-icon="ChevronDown"></span></button>
+              <div class="tool-menu" role="group" aria-label="Frame tools">
+                <button class="tool-btn" data-tool="section" title="Section Tool (⇧S)">
+                  <span data-icon="SquareDashed"></span>
+                </button>
+                <button class="tool-btn" data-tool="slice" title="Slice / Export Region (S)">
+                  <span data-icon="Crop"></span>
+                </button>
+              </div>
+            </div>
+
+            <div class="tool-menu-group" data-tool-group="rectangle,ellipse,line,arrow,star,polygon">
+              <button class="tool-btn group-primary" data-tool="rectangle" title="Rectangle (R)">
+                <span data-icon="Square"></span>
+              </button>
+              <button class="tool-group-toggle" type="button" aria-label="More shape tools" aria-expanded="false"><span data-icon="ChevronDown"></span></button>
+              <div class="tool-menu" role="group" aria-label="Shape tools">
+                <button class="tool-btn" data-tool="ellipse" title="Ellipse (O)">
+                  <span data-icon="Circle"></span>
+                </button>
+                <button class="tool-btn" data-tool="line" title="Line (L)" aria-label="Line (L)">
+                  <span data-icon="Minus"></span>
+                </button>
+                <button class="tool-btn" data-tool="arrow" title="Arrow (⇧L)" aria-label="Arrow (Shift+L)">
+                  <span data-icon="MoveUpRight"></span>
+                </button>
+                <button class="tool-btn" data-tool="star" title="Star Shape">
+                  <span data-icon="Star"></span>
+                </button>
+                <button class="tool-btn" data-tool="polygon" title="Polygon / Triangle Shape">
+                  <span data-icon="Triangle"></span>
+                </button>
+              </div>
+            </div>
+
+            <div class="tool-menu-group" data-tool-group="pen,pencil">
+              <button class="tool-btn group-primary" data-tool="pen" title="Pen (P)" aria-label="Pen (P)">
+                <span data-icon="PenTool"></span>
+              </button>
+              <button class="tool-group-toggle" type="button" aria-label="More drawing tools" aria-expanded="false"><span data-icon="ChevronDown"></span></button>
+              <div class="tool-menu" role="group" aria-label="Drawing tools">
+                <button class="tool-btn" data-tool="pencil" title="Pencil (⇧P)" aria-label="Pencil (Shift+P)">
+                  <span data-icon="Pencil"></span>
+                </button>
+              </div>
+            </div>
+            <button class="tool-btn" data-tool="text" title="Text (T)">
+              <span data-icon="Type"></span>
+            </button>
+            <button class="tool-btn" data-tool="shape_builder" id="toolShapeBuilder" title="Shape Builder Tool (⇧M)">
+              <span style="font-size: 13px; font-weight: 700; line-height: 1;">◫</span>
+            </button>
+          </div>
+
+          <div class="shelf-divider"></div>
+
+          <!-- Collaboration & AI Pod -->
+          <div class="tool-pod" id="toolPodFeedback">
+            <button class="tool-btn" data-tool="comment" title="Add Review Comment (C)">
+              <span data-icon="MessageSquare"></span>
+            </button>
+            <button class="tool-btn" data-tool="ai" title="AI Design Assistant (⌘J)" style="color: var(--purple-text);">
+              <span data-icon="Sparkles"></span>
+            </button>
+          </div>
+        </nav>
+
+        <!-- Interactive Comment Pin Popup -->
+        <div class="comment-popup" id="commentPopupCard" style="display: none;"></div>
+      </section>
+
+      <!-- First-Class Design System Workspace (Section 2, 4-18) -->
+      <section class="design-system-workspace" id="designSystemWorkspace" style="display: none;">
+        <!-- Left Sub-navigation -->
+        <aside class="ds-subnav">
+          <div class="ds-subnav-header">
+            <div class="ds-header-top-row" style="display: flex; align-items: center; justify-content: space-between; width: 100%;">
+              <div class="ds-system-title">
+                <span data-icon="Layers" data-icon-size="16"></span>
+                <span id="dsActiveSystemName">DesignForge DS</span>
+              </div>
+            </div>
+            <span class="ds-version-pill" id="dsActiveVersionBadge">v1.0.0 (Published)</span>
+          </div>
+          <nav class="ds-nav-list" id="dsNavList">
+            <button class="ds-nav-item active" data-view="overview">
+              <span class="ds-nav-icon"><span data-icon="Activity"></span></span>
+              <span>Overview</span>
+            </button>
+            <button class="ds-nav-item" data-view="tokens">
+              <span class="ds-nav-icon"><span data-icon="Palette"></span></span>
+              <span>Tokens</span>
+              <span class="ds-nav-badge" id="dsNavBadgeTokens">0</span>
+            </button>
+            <button class="ds-nav-item" data-view="variables">
+              <span class="ds-nav-icon"><span data-icon="Type"></span></span>
+              <span>Variables</span>
+              <span class="ds-nav-badge" id="dsNavBadgeVars">0</span>
+            </button>
+            <button class="ds-nav-item" data-view="components">
+              <span class="ds-nav-icon"><span data-icon="Box"></span></span>
+              <span>Components</span>
+              <span class="ds-nav-badge" id="dsNavBadgeComps">0</span>
+            </button>
+            <button class="ds-nav-item" data-view="styles">
+              <span class="ds-nav-icon"><span data-icon="Sparkles"></span></span>
+              <span>Styles</span>
+              <span class="ds-nav-badge" id="dsNavBadgeStyles">0</span>
+            </button>
+            <button class="ds-nav-item" data-view="assets">
+              <span class="ds-nav-icon"><span data-icon="Layers"></span></span>
+              <span>Assets</span>
+              <span class="ds-nav-badge" id="dsNavBadgeAssets">0</span>
+            </button>
+            <button class="ds-nav-item" data-view="libraries">
+              <span class="ds-nav-icon"><span data-icon="BookOpen"></span></span>
+              <span>Libraries</span>
+            </button>
+            <button class="ds-nav-item" data-view="imports">
+              <span class="ds-nav-icon"><span data-icon="RotateCcw"></span></span>
+              <span>Imports & Sync</span>
+            </button>
+            <button class="ds-nav-item" data-view="docs">
+              <span class="ds-nav-icon"><span data-icon="FileText"></span></span>
+              <span>Documentation</span>
+            </button>
+            <button class="ds-nav-item" data-view="versions">
+              <span class="ds-nav-icon"><span data-icon="Clock3"></span></span>
+              <span>Version History</span>
+            </button>
+          </nav>
+        </aside>
+
+        <!-- Main Content Area -->
+        <div class="ds-content-area">
+          <header class="ds-toolbar">
+            <div class="ds-toolbar-left">
+              <h2 class="ds-view-heading" id="dsViewTitle">Design System Overview</h2>
+              <div class="ds-theme-switcher" id="dsThemeSwitcher">
+                <button class="ds-theme-btn active" data-theme="dark">Dark</button>
+                <button class="ds-theme-btn" data-theme="light">Light</button>
+                <button class="ds-theme-btn" data-theme="high-contrast">Contrast</button>
+              </div>
+            </div>
+            <div class="ds-toolbar-right">
+              <button class="ds-action-btn ai" id="btnDsAiGenerateTokens" title="AI Generate Tokens Wizard (Section 9)">
+                <span><span data-icon="Sparkles"></span> AI Generate Tokens</span>
+              </button>
+              <button class="ds-action-btn" id="btnDsResponsiveTokens"
+                title="Responsive Token Adaptations (Section 10)">
+                <span><span data-icon="Tablet"></span> Responsive Tokens</span>
+              </button>
+              <button class="ds-action-btn" id="btnDsImportReact" title="Import React / DTCG System (Section 13)">
+                <span><span data-icon="Upload"></span> Import System</span>
+              </button>
+              <button class="ds-action-btn" id="btnDsCreateScratch"
+                title="Create Design System from Scratch (Section 12)">
+                <span><span data-icon="Plus"></span> New System</span>
+              </button>
+              <button class="ds-action-btn primary" id="btnDsPublish" title="Publish Version Release (Section 17)">
+                <span><span data-icon="ArrowUpRight"></span> Publish Release</span>
+              </button>
+            </div>
+          </header>
+
+          <div class="ds-viewport" id="dsViewport">
+            <!-- Dynamic view injected by app.js: Overview, Tokens, Variables, Components, Styles, Assets, etc. -->
+          </div>
+        </div>
+      </section>
+
+      <!-- Right Sidebar: Properties & AI Workspace (Section 4 & 5) -->
+      <aside class="right-inspector" id="rightSidebar">
+        <!-- Sidebar Resizer Handle -->
+        <div class="sidebar-resizer" id="rightSidebarResizer" title="Drag to resize inspector"></div>
+
+        <!-- Right Sidebar Persistent Mode Switcher (Section 4 & Appendix A2) -->
+        <div class="right-sidebar-header">
+          <div class="right-segmented-tabs">
+            <button class="right-tab-btn active" id="btnTabDesign" data-mode="design" title="Design Properties (⌥1)">
+              <span>Design</span>
+            </button>
+            <button class="right-tab-btn" id="btnTabPrototype" data-mode="prototype" title="Prototyping & Flow (⌥3)">
+              <span>Prototype</span>
+            </button>
+            <button class="right-tab-btn" id="btnTabInspect" data-mode="inspect" title="Inspect / Dev Mode (⌥4)">
+              <span>Inspect</span>
+            </button>
+            <button class="right-tab-btn" id="btnTabExport" data-mode="export" title="Asset & Document Export (⌥5)">
+              <span>Export</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Panel 1: Contextual Properties Panel (Figma Design Tab) -->
+        <div class="inspector-panel" id="panelProperties">
+          <div class="inspector-subhead">
+            <span id="inspectorSelectionTitle">Design Properties</span>
+            <span class="selection-pill" id="selectionCountBadge">0 selected</span>
+          </div>
+          <div id="inspectorProperties"></div>
+        </div>
+
+        <!-- Panel 3: Interactive Prototype Panel (Section 4.2 & A2.4) -->
+        <div class="inspector-panel" id="panelPrototype" style="display: none;">
+          <div class="inspector-subhead">
+            <span>Prototype Interactions</span>
+            <div style="display: flex; gap: 6px; align-items: center; flex-shrink: 0;">
+              <button class="btn-icon-xs" id="btnToggleFreeflow" title="Freeflow: click source then target frames on canvas to chain flows" style="color: var(--purple-text); font-weight: 600; width: auto; padding: 0 6px; white-space: nowrap;">⚡ Freeflow</button>
+              <button class="btn-icon-xs" id="btnAddInteractionBtn" title="Add interaction" style="color: var(--info-text); width: auto; padding: 0 6px; white-space: nowrap;">+ Add</button>
+            </div>
+          </div>
+          <div class="inspector-panel-body">
+            <div class="proto-submode-tabs" id="protoSubmodeTabs">
+              <button class="proto-submode-btn active" data-proto-tab="visual">Visual</button>
+              <button class="proto-submode-btn" data-proto-tab="logic">Logic</button>
+              <button class="proto-submode-btn" data-proto-tab="tests">Tests</button>
+              <button class="proto-submode-btn" data-proto-tab="export">Export</button>
+            </div>
+            <div id="prototypePanelContent">
+              <!-- Rendered dynamically by app.js based on selection -->
+            </div>
+            <div id="prototypeAdvancedContent" style="display: none;">
+              <!-- Rendered dynamically by app.js for Logic / AI / Tests / Export submodes -->
+            </div>
+          </div>
+        </div>
+
+        <!-- Panel 4: Inspect / Dev Mode Panel (Section 4.3 & A2.5) -->
+        <div class="inspector-panel" id="panelInspect" style="display: none;">
+          <div class="inspector-subhead">
+            <span>Developer Handoff</span>
+            <button class="menu-dropdown-btn-sm" id="btnCopyInspectSnippet" style="color: var(--info-text);"><span data-icon="Copy"></span> Copy</button>
+          </div>
+          <div class="inspector-panel-body">
+            <div class="inspect-mode-switcher">
+              <button class="inspect-tab-btn active" data-lang="css">CSS</button>
+              <button class="inspect-tab-btn" data-lang="tailwind">Tailwind</button>
+              <button class="inspect-tab-btn" data-lang="react">React TSX</button>
+              <button class="inspect-tab-btn" data-lang="swiftui">SwiftUI</button>
+            </div>
+            <div id="inspectBoxModelWidget" style="margin-top: 10px;"></div>
+            <div id="inspectTokenUsageSection" style="margin-top: 10px;"></div>
+            <div class="inspect-code-container" style="margin-top: 10px;">
+              <pre id="inspectCodeOutput"
+                style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--info-text); overflow-x: auto; margin: 0;"></pre>
+            </div>
+          </div>
+        </div>
+
+        <!-- Panel 5: Asset & Document Export Panel (Section 15 & A2.2 item 15) -->
+        <div class="inspector-panel" id="panelExportTab" style="display: none;">
+          <div class="inspector-subhead">
+            <span>Export Settings</span>
+          </div>
+          <div class="inspector-panel-body">
+            <div id="exportPanelContent">
+              <!-- Rendered dynamically by app.js -->
+            </div>
+          </div>
+        </div>
+
+        <!-- Panel 2: Native AI Assistant Panel (Section 5 & 6) -->
+      </aside>
+
+      <!-- AI Assistant: floating panel, kept out of the Design/Prototype inspector -->
+      <div class="ai-floating-panel" id="aiFloatingPanel" hidden>
+        <div class="ai-floating-panel-header">
+          <span><span data-icon="Sparkles"></span> AI Assistant</span>
+          <button class="btn-icon-sm" id="btnCloseAiPanel" title="Close AI Assistant (Esc)"><span data-icon="X"></span></button>
+        </div>
+        <div class="inspector-panel" id="panelAiAssistant" >
+          <!-- AI Assistant Header with Model status -->
+          <div class="ai-assistant-header">
+            <div class="ai-status-indicator">
+              <span class="pulse-dot"></span>
+              <span id="aiModelStatusLabel"><span data-icon="Globe"></span> No AI provider connected</span>
+            </div>
+            <div style="display: flex; gap: 6px;">
+              <button class="btn-icon-sm" id="btnAiSettingsToggle" title="Configure AI Provider & Privacy"><span data-icon="Settings"></span></button>
+              <button class="btn-icon-sm" id="btnNewAiChat" title="Start New Conversation"><span data-icon="Plus"></span></button>
+            </div>
+          </div>
+
+          <div id="aiNoProviderNotice" hidden style="margin: 8px 12px 0; padding: 8px 10px; border-radius: 6px; border: 1px solid rgba(245,158,11,0.4); background: rgba(245,158,11,0.1); font-size: 11px; color: var(--status-warning-text);">
+            Connect an AI provider to generate wireframes.
+            <button type="button" class="btn-inspector-action" id="btnAiConnectProvider" style="margin-left: 6px; padding: 2px 8px; font-size: 11px;">Add API key…</button>
+          </div>
+
+          <!-- Provider & Privacy Configuration Drawer (Collapsible) -->
+          <div id="aiSettingsPanel"
+            style="display: none; padding: 12px; background: var(--bg-surface); border-bottom: 1px solid var(--border-subtle); font-size: 11px;">
+            <div style="display: flex; flex-direction: column; gap: 8px; margin-bottom: 8px;">
+              <div>
+                <label style="color: var(--text-dim); display: block; margin-bottom: 4px; font-weight: 600;">Inference Provider</label>
+                <!-- Options come from src/ai/provider_catalog.js -->
+                <select class="prop-select" id="aiProviderSelect" style="width: 100%;"></select>
+              </div>
+
+              <div>
+                <label style="color: var(--text-dim); display: block; margin-bottom: 4px; font-weight: 600;">Model Selection</label>
+                <select class="prop-select" id="aiModelSelect" style="width: 100%;"></select>
+              </div>
+
+              <div>
+                <label style="color: var(--text-dim); display: block; margin-bottom: 4px; font-weight: 600;">Privacy Mode</label>
+                <select class="prop-select" id="aiPrivacySelect" style="width: 100%;">
+                  <option value="allow_hosted" selected>Send design context to the provider</option>
+                  <option value="redact_text">Redact Sensitive Text Content</option>
+                </select>
+              </div>
+
+              <!-- Temperature / Creativity Slider -->
+              <div>
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
+                  <label style="color: var(--text-dim); font-weight: 600;">Temperature / Creativity</label>
+                  <span id="aiTemperatureValue" style="color: var(--brand-accent-soft); font-weight: 700;">0.2</span>
+                </div>
+                <input type="range" id="aiTemperatureSlider" min="0" max="1" step="0.1" value="0.2" style="width: 100%; accent-color: #8b5cf6;">
+              </div>
+            </div>
+
+            <!-- Keys and endpoints live in one place: Settings › Security & AI (or .env.local) -->
+            <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px;">
+              <span id="aiProviderKeyStatus" style="font-size: 10px; color: var(--text-dim);"></span>
+              <button class="btn-inspector-action" id="btnAiManageKeys" type="button" style="padding: 3px 8px; font-size: 10px;" title="API keys and endpoints">Keys &amp; endpoints…</button>
+            </div>
+
+            <!-- Repository Intelligence Status Banner -->
+            <div style="margin-top: 10px; padding: 6px 8px; background: rgba(56,189,248,0.08); border: 1px solid rgba(56,189,248,0.2); border-radius: 6px; display: flex; align-items: center; justify-content: space-between;">
+              <span style="font-size: 10px; color: var(--info-text);" id="aiDesignSystemSummary">❖ Design systems: all</span>
+              <button type="button" class="btn-inspector-action" id="btnAiChooseDesignSystems" style="font-size: 9px; padding: 1px 6px;" title="Choose which design systems the AI uses">Change…</button>
+            </div>
+
+            <div style="margin-top: 10px; display: flex; align-items: center; justify-content: space-between;">
+              <button class="btn-inspector-action" id="btnTestAiConnection"
+                style="padding: 4px 10px; font-size: 11px;"><span data-icon="Bot"></span> Test Connection</button>
+              <span id="aiModelBadge"
+                style="font-size: 10px; padding: 2px 6px; border-radius: 4px; background: rgba(56,189,248,0.15); color: var(--info-text);">gpt-4o</span>
+            </div>
+            <div id="aiConnectionStatus" style="font-size: 11px; margin-top: 6px; color: var(--text-dim);"></div>
+          </div>
+
+          <!-- Active Selection Context Indicator (Section 8) -->
+          <div class="ai-context-indicator" id="aiContextIndicator">
+            <span class="context-icon"><span data-icon="MousePointer2"></span></span>
+            <div class="context-details">
+              <div class="context-target" id="aiContextTarget">Context: Entire Document (72 layers)</div>
+              <div class="context-sub" id="aiContextSub">19 Design Tokens • Page 1</div>
+            </div>
+          </div>
+
+          <!-- Input Mode Switcher: Natural Prompt vs Markdown Spec -->
+          <div class="ai-input-mode-tabs">
+            <button class="ai-mode-btn active" id="btnModePrompt" data-input-mode="prompt"><span data-icon="MessageSquare"></span> Prompt</button>
+            <button class="ai-mode-btn" id="btnModeMarkdown" data-input-mode="markdown"><span data-icon="FileText"></span> Markdown Spec</button>
+          </div>
+
+          <!-- Container A: Natural Language Prompt -->
+          <div id="aiPromptModeContainer" class="ai-input-subcontainer">
+            <textarea class="ai-textarea-input" id="aiPromptInput"
+              placeholder="Ask AI to design, edit or modify... e.g. 'Add a modern SaaS pricing table with 3 tiers' or 'Make selected card a vertical stack with 16px gap'"></textarea>
+
+            <div class="ai-quick-pills">
+              <span class="ai-pill">SaaS pricing table with 3 tiers</span>
+              <span class="ai-pill">Hero landing section with CTA</span>
+              <span class="ai-pill">Vertical stack with 16px gap</span>
+              <span class="ai-pill">Make layout minimal & modern</span>
+              <span class="ai-pill">Mobile screen (375px)</span>
+            </div>
+          </div>
+
+          <!-- Container B: Markdown Specification Input (Section 6) -->
+          <div id="aiMarkdownModeContainer" class="ai-input-subcontainer" style="display: none;">
+            <div class="md-tools-bar">
+              <button class="menu-dropdown-btn-sm" id="btnImportMdFile"><span data-icon="Folder"></span> Import .md</button>
+              <button class="menu-dropdown-btn-sm" id="btnPasteMdSpec"><span data-icon="Copy"></span> Paste</button>
+              <button class="menu-dropdown-btn-sm" id="btnLoadSampleSpec" style="color: var(--purple-text);"><span data-icon="Sparkles"></span> Sample Spec</button>
+              <input type="file" id="mdFileInput" accept=".md,.markdown,.txt" style="display: none;">
+            </div>
+            <textarea class="ai-textarea-input md-mode" id="aiMarkdownInput"
+              placeholder="# Dashboard Design&#10;&#10;## Objective&#10;Create a modern enterprise analytics dashboard.&#10;&#10;## Layout&#10;- Desktop frame: 1440 x 1024&#10;- Left navigation: 240px wide&#10;- Top header: 72px high&#10;&#10;## Components&#10;- Navigation sidebar&#10;- Search header&#10;- KPI cards&#10;- Analytics chart&#10;- Recent activity table&#10;&#10;## Design System&#10;- Font: Inter&#10;- Border radius: 8px&#10;- Primary color: #2563EB"></textarea>
+          </div>
+
+          <!-- In-flight progress indicator -->
+          <div id="aiProgressBar"
+            style="display: none; padding: 8px 12px; background: rgba(139, 92, 246, 0.12); border-radius: 6px; margin: 8px 12px; font-size: 11px; color: var(--purple-text); align-items: center; justify-content: space-between;">
+            <span id="aiProgressText">Synthesizing design operations...</span>
+            <button class="menu-dropdown-btn-sm" id="btnCancelAi"
+              style="color: #ef4444; border: 1px solid rgba(239,68,68,0.4);">Cancel</button>
+          </div>
+
+          <!-- Diff / Plan Preview Container -->
+          <div class="ai-plan-preview" id="aiDiffBox" style="display: none;"></div>
+
+          <!-- Action Buttons Bar -->
+          <div class="ai-actions-bar">
+            <button class="btn-inspector-action" id="btnUndoAiChanges" style="flex: 1; font-size: 11px;">↺ Undo
+              AI</button>
+            <button class="btn-primary" id="btnAiGenerate" style="flex: 2; background: #8b5cf6;">Generate Plan</button>
+            <button class="btn-primary" id="btnAiApply" style="display: none; flex: 2; background: #10b981;">Apply to
+              Canvas</button>
+          </div>
+
+          <!-- Design Intelligence Audit Button -->
+          <div style="padding: 0 12px 12px;">
+            <button class="btn-inspector-action" id="btnAuditDesign"
+              style="color: var(--info-text); border-color: rgba(56,189,248,0.3); font-size: 11px;"><span data-icon="Search"></span> Audit Design (WCAG &
+              Spacing)</button>
+          </div>
+
+          <!-- Conversation History Stream -->
+          <div class="ai-conversation-stream" id="aiConversationStream"></div>
+        </div>
+      </div>
+    </main>
+
+    <!-- F. Axiom Bottom Drawer (Section 3.1 & 3.2) -->
+    <section class="axiom-bottom-drawer" id="axiomBottomDrawer">
+      <div class="drawer-header">
+        <div class="drawer-tabs">
+          <button class="drawer-tab-btn active" data-drawer-tab="timeline"><span data-icon="Clock3"></span> Timeline</button>
+          <button class="drawer-tab-btn" data-drawer-tab="variables"><span data-icon="Layers"></span> Variables & Tokens</button>
+          <button class="drawer-tab-btn" data-drawer-tab="comments"><span data-icon="MessageSquare"></span> Comments</button>
+          <button class="drawer-tab-btn" data-drawer-tab="issues"><span data-icon="Zap"></span> Issues & Linter</button>
+          <button class="drawer-tab-btn" data-drawer-tab="console"><span data-icon="Code2"></span> Console</button>
+          <button class="drawer-tab-btn" data-drawer-tab="ai-activity"><span data-icon="Sparkles"></span> AI Activity</button>
+        </div>
+        <div style="display: flex; align-items: center; gap: 8px;">
+          <button class="btn-icon-xs" id="btnCloseDrawer" title="Collapse Drawer"><span data-icon="X"></span></button>
+        </div>
+      </div>
+      <div class="drawer-body" id="drawerBody">
+        <!-- 1. Timeline Tab -->
+        <div id="drawerTabTimeline" class="drawer-pane">
+          <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px;">
+            <span style="font-size: 12px; font-weight: 600; color: var(--text-primary);">Prototype Flow Transitions &
+              Spring Timelines</span>
+            <button class="menu-dropdown-btn-sm" id="btnPlayDrawerTimeline" style="color: var(--brand-accent);"><span data-icon="Play"></span>
+              Simulate Active Flow</button>
+          </div>
+          <div id="drawerTimelineGraph"
+            style="font-size: 11px; color: var(--text-muted); padding: 8px; background: var(--surface-input); border-radius: 6px;">
+            Active flow: DesignForge Onboarding • Analytical Springs: Stiff (240ms, damping: 0.82)
+          </div>
+        </div>
+
+        <!-- 2. Variables & Tokens Tab -->
+        <div id="drawerTabVariables" class="drawer-pane" style="display: none;">
+          <div id="drawerVariablesContent" style="font-size: 11px;"></div>
+        </div>
+
+        <!-- 3. Comments Tab -->
+        <div id="drawerTabComments" class="drawer-pane" style="display: none;">
+          <div id="drawerCommentsContent" style="font-size: 11px;"></div>
+        </div>
+
+        <!-- 4. Issues & Linter Tab -->
+        <div id="drawerTabIssues" class="drawer-pane" style="display: none;">
+          <div id="drawerIssuesContent" style="font-size: 11px;"></div>
+        </div>
+
+        <!-- 5. Console Tab -->
+        <div id="drawerTabConsole" class="drawer-pane" style="display: none;">
+          <pre id="drawerConsoleLog"
+            style="font-family: var(--font-mono); font-size: 11px; color: var(--info-text); margin: 0; line-height: 1.5;">[Axiom Engine] Document loaded: DesignForge Experience&#10;[Axiom Engine] Design tokens synced: 21 tokens active&#10;[Axiom Engine] Canvas resolution: High-DPI ready&#10;[Axiom Engine] Ready for interaction.</pre>
+        </div>
+
+        <!-- 6. AI Activity Tab -->
+        <div id="drawerTabAiActivity" class="drawer-pane" style="display: none;">
+          <div id="drawerAiActivityContent" style="font-size: 11px;"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- G. Axiom Status Bar (28px high) (Section 3.1 & 3.2) -->
+    <footer class="axiom-status-bar" id="axiomStatusBar">
+      <div class="status-bar-section">
+        <span id="statusToolHint">Tool: Select / Move (V) • Hold Space to Pan Canvas</span>
+      </div>
+      <div class="status-bar-section">
+        <span id="statusSelectionSummary">Selected: None • Canvas</span>
+      </div>
+      <div class="status-bar-section">
+        <button class="status-bar-btn" id="btnToggleBottomDrawer"
+          title="Toggle Bottom Drawer (Timeline, Variables, Issues)">
+          ⌃ Drawer: Variables & Issues
+        </button>
+        <span id="statusZoomLevel">85%</span>
+        <span class="sync-indicator" style="padding: 1px 6px; font-size: 10px;">● Saved locally</span>
+        <span id="statusIssuesCount" style="color: var(--status-warning); cursor: pointer;" title="Open Linter Issues"><span data-icon="Zap"></span>
+          0 issues</span>
+      </div>
+    </footer>
+
+    <!-- Modal: React Code Export & Live Preview (Section 12) -->
+    <div class="modal-backdrop" id="modalExport" style="display: none;">
+      <div class="modal-window" style="width: 1040px; height: 740px;">
+        <div class="modal-header">
+          <div class="modal-title">
+            <span><span data-icon="Zap"></span></span>
+            <span>Deterministic Design-to-React Compiler</span>
+          </div>
+          <div style="display: flex; align-items: center; gap: 8px;">
+            <select class="prop-select" id="exportTargetSelect" style="font-size: 11px; padding: 4px 8px;">
+              <option value="react-vite-ts">React + TypeScript (Vite)</option>
+              <option value="react-vite-js">React + JavaScript (Vite)</option>
+              <option value="react-cssmodules">React + CSS Modules</option>
+              <option value="react-tailwind">React + Tailwind CSS</option>
+            </select>
+            <button class="menu-dropdown-btn" id="btnCopyExportCode" title="Copy active file content"
+              style="font-size: 11px;"><span data-icon="Copy"></span> Copy Code</button>
+            <button class="menu-dropdown-btn" id="btnDownloadProjectPackage"
+              title="Download standalone Vite project package"
+              style="font-size: 11px; color: var(--info-text); border: 1px solid rgba(56,189,248,0.3);"><span data-icon="Download"></span> Download
+              Project</button>
+            <button class="btn-icon" id="btnCloseExportModal" title="Close export"><span data-icon="X"></span></button>
+          </div>
+        </div>
+        <div class="modal-body">
+          <div class="code-files-list" id="exportFileList"></div>
+          <div class="code-viewer-container">
+            <pre class="code-viewer-pre" id="exportCodeViewer"></pre>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal: Prototype Simulator (Section 11) -->
+    <div class="modal-backdrop" id="modalPrototype" style="display: none;">
+      <div class="modal-window" style="width: 1060px; height: 780px;">
+        <div class="modal-header">
+          <div class="modal-title">
+            <span><span data-icon="Play"></span></span>
+            <span>Interactive Experience Simulator</span>
+          </div>
+          <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+            <button class="menu-dropdown-btn btn-device-switch active" data-device="desktop">MacBook (1440px)</button>
+            <button class="menu-dropdown-btn btn-device-switch" data-device="tablet">iPad (768px)</button>
+            <button class="menu-dropdown-btn btn-device-switch" data-device="iphone16">iPhone 16 Pro (393px)</button>
+            <button class="menu-dropdown-btn btn-device-switch" data-device="pixel9">Pixel 9 (412px)</button>
+            <button class="menu-dropdown-btn btn-device-switch" data-device="responsive">Responsive (100%)</button>
+            <select id="protoModalScaleMode" class="menu-dropdown-btn" style="padding: 4px 8px; font-size: 11px;" title="Dynamic Preview Scale Mode">
+              <option value="fitToView">Fit to View</option>
+              <option value="actualSize">100% CSS Scale</option>
+              <option value="responsive">Responsive Stage</option>
+            </select>
+            <button class="menu-dropdown-btn" id="btnProtoModalRotate" title="Rotate Device Orientation" style="font-size: 11px;">↻ Rotate</button>
+            <span id="protoModalViewportBadge" style="font-size: 11px; color: var(--info-text); font-weight: 600; padding: 3px 8px; border-radius: 6px; background: rgba(56,189,248,0.12); border: 1px solid rgba(56,189,248,0.25);">1440×900 • xl</span>
+          </div>
+          <button class="btn-icon" id="btnCloseProtoModal" title="Close prototype"><span data-icon="X"></span></button>
+        </div>
+        <div class="modal-body">
+          <div class="prototype-viewport-container">
+            <div class="device-bezel desktop" id="deviceBezel" style="width: 100%; height: 100%;">
+              <iframe class="preview-iframe" id="protoPreviewIframe"></iframe>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Hidden file input for .dforge upload -->
+    <input type="file" id="dforgeFileInput" accept=".dforge,.json" style="display: none;">
+
+    <!-- Modal: Command Palette (Cmd/Ctrl+K) [Section A2] -->
+    <div class="modal-backdrop" id="commandPaletteModal"
+      style="display: none; align-items: flex-start; padding-top: 15vh;">
+      <div class="command-palette-window">
+        <div class="palette-input-row">
+          <span style="color: var(--brand-accent-soft); font-size: 16px;"><span data-icon="Search"></span></span>
+          <input type="text" class="palette-search-input" id="paletteSearchInput"
+            placeholder="Type a command, layer name, page, or action..." autocomplete="off">
+          <span class="palette-esc-badge">ESC</span>
+        </div>
+        <div class="palette-results-list" id="paletteResultsList"></div>
+        <div class="palette-footer-tips">
+          <span><kbd>↑</kbd> <kbd>↓</kbd> to navigate</span>
+          <span><kbd>↵</kbd> to select</span>
+          <span><kbd>esc</kbd> to dismiss</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal: Continuous Design System Linter (Section 2.1 & 10) -->
+    <div class="modal-backdrop" id="modalLinter" style="display: none;">
+      <div class="modal-window" style="width: 820px; height: 600px;">
+        <div class="modal-header">
+          <div class="modal-title">
+            <span><span data-icon="Zap"></span></span>
+            <span>Continuous Design System Linter & Token Binder</span>
+          </div>
+          <div style="display: flex; align-items: center; gap: 8px;">
+            <button class="btn-primary" id="btnAutoBindAllTokens" style="font-size: 11px; background: #10b981;"><span data-icon="Check" data-icon-size="13"></span>
+              Auto-Bind All to Tokens</button>
+            <button class="btn-icon" id="btnCloseLinterModal" title="Close linter"><span data-icon="X"></span></button>
+          </div>
+        </div>
+        <div class="modal-body" style="padding: 16px; flex-direction: column; overflow-y: auto;">
+          <div id="linterSummaryBanner"
+            style="padding: 12px 16px; background: rgba(245, 158, 11, 0.1); border: 1px solid rgba(245, 158, 11, 0.3); border-radius: 8px; margin-bottom: 16px; display: flex; align-items: center; justify-content: space-between;">
+            <div style="display: flex; gap: 16px; font-size: 12px;">
+              <span>Total Drift Issues: <strong id="lintTotalCount" style="color: var(--status-warning-text);">0</strong></span>
+              <span>Exact Matches: <strong id="lintExactCount" style="color: var(--status-success-text);">0</strong></span>
+              <span>Off-Scale Spacing: <strong id="lintSpacingCount" style="color: var(--info-text);">0</strong></span>
+            </div>
+            <button class="menu-dropdown-btn-sm" id="btnRecheckLinter"><span data-icon="RotateCcw"></span> Re-scan</button>
+          </div>
+          <div id="linterIssuesList" style="display: flex; flex-direction: column; gap: 10px;"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal: AI Spec-to-Design Ambiguity & Coverage Checklist (Section 2.1 & 6) -->
+    <div class="modal-backdrop" id="modalSpecCoverage" style="display: none;">
+      <div class="modal-window" style="width: 860px; height: 620px;">
+        <div class="modal-header">
+          <div class="modal-title">
+            <span><span data-icon="FileText"></span></span>
+            <span>PRD Spec Coverage & Ambiguity Resolution Report</span>
+          </div>
+          <button class="btn-icon" id="btnCloseSpecCoverageModal" aria-label="Close"><span data-icon="X"></span></button>
+        </div>
+        <div class="modal-body" style="padding: 16px; flex-direction: column; overflow-y: auto;">
+          <div style="font-size: 12px; color: var(--text-muted); margin-bottom: 12px;">
+            Audits generated layers against requirements in the input Markdown specification and highlights resolutions
+            for implicit constraints.
+          </div>
+          <div style="margin-bottom: 16px;">
+            <div class="section-title" style="color: var(--status-success-text); margin-bottom: 8px; justify-content: flex-start; gap: 6px;"><span data-icon="Check" data-icon-size="14"></span> Requirement Coverage Matrix</div>
+            <div id="specCoverageList" style="display: flex; flex-direction: column; gap: 8px;"></div>
+          </div>
+          <div>
+            <div class="section-title" style="color: var(--status-warning-text); margin-bottom: 8px; justify-content: flex-start; gap: 6px;"><span data-icon="TriangleAlert"></span> Ambiguity Resolutions &
+              Assumptions</div>
+            <div id="specAmbiguityList" style="display: flex; flex-direction: column; gap: 8px;"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+      <!-- Modal: Learn & Tutorials Center (Section 15 & 16) -->
+      <div class="modal-backdrop" id="modalLearnCenter" style="display: none;">
+        <div class="modal-window" style="width: 880px; height: 650px;">
+          <div class="modal-header">
+            <div class="modal-title">
+              <span><span data-icon="BookOpen"></span></span>
+              <span>Learn & Resources Center — Courses, Tutorials & Exercises</span>
+            </div>
+            <button class="btn-icon" id="btnCloseLearnCenterModal" aria-label="Close"><span data-icon="X"></span></button>
+          </div>
+          <div class="modal-body" style="padding: 16px; flex-direction: column; overflow-y: auto;">
+            <!-- Progress tracker summary -->
+            <div
+              style="padding: 12px 16px; background: rgba(168, 85, 247, 0.1); border: 1px solid rgba(168, 85, 247, 0.3); border-radius: 8px; margin-bottom: 16px; display: flex; align-items: center; justify-content: space-between;">
+              <div style="font-size: 12px;">
+                <span>Overall Learning Progress: <strong id="learnProgressPercent"
+                    style="color: var(--purple-text);">0%</strong></span>
+                <div
+                  style="width: 240px; height: 6px; background: rgba(255,255,255,0.1); border-radius: 3px; margin-top: 6px; overflow: hidden;">
+                  <div id="learnProgressBar"
+                    style="width: 0%; height: 100%; background: #a855f7; transition: width 0.3s ease;"></div>
+                </div>
+              </div>
+              <button class="btn-primary" id="btnStartTourFromLearn" style="font-size: 11px; background: #8b5cf6;"><span data-icon="Play"></span>
+                Start Guided Tour</button>
+            </div>
+
+            <!-- Tabs inside Learn Center -->
+            <div class="sidebar-tabs"
+              style="margin-bottom: 16px; background: rgba(255,255,255,0.04); border-radius: 6px;">
+              <button class="sidebar-tab-btn active" id="learnTabBtnVideos">YouTube Video Courses</button>
+              <button class="sidebar-tab-btn" id="learnTabBtnExercises">Practice Exercises</button>
+              <button class="sidebar-tab-btn" id="learnTabBtnDocs">Official Documentation</button>
+            </div>
+
+            <!-- 1. Video Courses View -->
+            <div id="learnViewVideos" style="display: flex; flex-direction: column; gap: 12px;"></div>
+
+            <!-- 2. Practice Exercises View -->
+            <div id="learnViewExercises" style="display: none; flex-direction: column; gap: 12px;"></div>
+
+            <!-- 3. Official Documentation View -->
+            <div id="learnViewDocs" style="display: none; flex-direction: column; gap: 10px;"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Modal: Share & Multi-user Collaboration (Section 18) -->
+      <div class="modal-backdrop" id="modalShare" style="display: none;">
+        <div class="modal-window" style="width: 540px; height: 420px;">
+          <div class="modal-header">
+            <div class="modal-title">
+              <span><span data-icon="UsersRound"></span></span>
+              <span>Share & Collaborate</span>
+            </div>
+            <button class="btn-icon" id="btnCloseShareModal" title="Close share dialog"><span data-icon="X"></span></button>
+          </div>
+          <div class="modal-body" style="padding: 20px; flex-direction: column; gap: 16px;">
+            <div>
+              <label style="font-size: 12px; font-weight: 600; display: block; margin-bottom: 6px;">Shareable Project
+                Link</label>
+              <div style="display: flex; gap: 8px;">
+                <input type="text" id="shareLinkInput" class="property-input" readonly
+                  value="http://127.0.0.1:3000/#project=fintech-experience" style="flex: 1;">
+                <button class="btn-primary" id="btnCopyShareLink" style="font-size: 11px;">Copy Link</button>
+              </div>
+            </div>
+
+            <div>
+              <label style="font-size: 12px; font-weight: 600; display: block; margin-bottom: 6px;">Link Permissions</label>
+              <select id="sharePermissionSelect" class="property-select" style="width: 100%;">
+                <option value="editor">Anyone with link can edit (Editor)</option>
+                <option value="reviewer">Anyone with link can review and comment (Reviewer)</option>
+                <option value="viewer">Anyone with link can view (Viewer)</option>
+              </select>
+            </div>
+
+            <div>
+              <div style="font-size: 12px; font-weight: 600; margin-bottom: 8px;">Active Collaborators (Presence)</div>
+              <div id="shareCollaboratorsList" style="display: flex; flex-direction: column; gap: 8px;">
+                <!-- Live connected collaborators injected dynamically by CollabClient -->
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- MCP Hub Modal Dialog (Section 3) -->
+      <div class="mcp-hub-modal" id="modalMcpHub">
+        <div class="mcp-hub-dialog">
+          <div class="mcp-hub-header">
+            <div class="mcp-hub-title">
+              <span style="color: var(--info-text);"><span data-icon="Zap"></span></span>
+              <span>Model Context Protocol (MCP) Ecosystem Hub</span>
+              <span class="mcp-badge badge-neutral">Protocol v2024-11-05</span>
+            </div>
+            <div style="display: flex; gap: 8px;">
+              <button class="mcp-btn-primary" id="btnOpenAddServerModal">+ Add Server</button>
+              <button class="menu-dropdown-btn-sm" id="btnCloseMcpHub" style="font-size: 14px;" aria-label="Close"><span data-icon="X"></span></button>
+            </div>
+          </div>
+
+          <nav class="mcp-hub-nav">
+            <button class="mcp-nav-btn active" data-section="overview"><span data-icon="ChartNoAxesColumn"></span> Overview</button>
+            <button class="mcp-nav-btn" data-section="servers"><span data-icon="Monitor"></span> Servers</button>
+            <button class="mcp-nav-btn" data-section="tools"><span data-icon="Wrench"></span> Tool Catalog</button>
+            <button class="mcp-nav-btn" data-section="resources"><span data-icon="Folder"></span> Resources</button>
+            <button class="mcp-nav-btn" data-section="prompts"><span data-icon="MessageSquare"></span> Prompts</button>
+            <button class="mcp-nav-btn" data-section="permissions"><span data-icon="ShieldCheck"></span> Permissions</button>
+            <button class="mcp-nav-btn" data-section="logs"><span data-icon="Copy"></span> Audit Logs</button>
+            <button class="mcp-nav-btn" data-section="workflows"><span data-icon="Zap"></span> Workflows</button>
+          </nav>
+
+          <div class="mcp-hub-body">
+            <!-- 3.1 Overview Pane -->
+            <div class="mcp-view-pane" id="mcpPane_overview">
+              <div id="mcpOverviewContent"></div>
+            </div>
+
+            <!-- 3.2 Servers Pane -->
+            <div class="mcp-view-pane" id="mcpPane_servers" style="display: none;">
+              <div id="mcpServersList"></div>
+            </div>
+
+            <!-- 3.3 Tool Catalog Pane -->
+            <div class="mcp-view-pane" id="mcpPane_tools" style="display: none;">
+              <div id="mcpToolsCatalogContent"></div>
+            </div>
+
+            <!-- 3.4 Resources Pane -->
+            <div class="mcp-view-pane" id="mcpPane_resources" style="display: none;">
+              <div style="display: flex; justify-content: flex-end; margin-bottom: 12px;">
+                <button class="mcp-btn-secondary" id="btnRefreshMcpResources">↻ Refresh Resources</button>
+              </div>
+              <div id="mcpResourcesList"></div>
+            </div>
+
+            <!-- 3.5 Prompts Pane -->
+            <div class="mcp-view-pane" id="mcpPane_prompts" style="display: none;">
+              <div id="mcpPromptsList"></div>
+            </div>
+
+            <!-- 3.6 Permissions Pane -->
+            <div class="mcp-view-pane" id="mcpPane_permissions" style="display: none;">
+              <div id="mcpPermissionsContent"></div>
+            </div>
+
+            <!-- 3.7 Activity Logs Pane -->
+            <div class="mcp-view-pane" id="mcpPane_logs" style="display: none;">
+              <div style="display: flex; justify-content: flex-end; margin-bottom: 12px;">
+                <button class="mcp-btn-secondary" id="btnClearMcpLogs" style="color: #f43f5e;">Clear Audit Logs</button>
+              </div>
+              <div id="mcpAuditLogsList"></div>
+            </div>
+
+            <!-- 3.8 Workflows Pane -->
+            <div class="mcp-view-pane" id="mcpPane_workflows" style="display: none;">
+              <div id="mcpWorkflowsContent"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Add MCP Server Form Modal -->
+      <div class="mcp-hub-modal" id="modalAddMcpServer" style="z-index: 10001;">
+        <div class="mcp-hub-dialog" style="width: 520px; height: auto; max-height: 85vh;">
+          <div class="mcp-hub-header">
+            <span style="font-weight: 700; font-size: 14px;">Connect New MCP Server</span>
+            <button class="menu-dropdown-btn-sm" id="btnCloseAddServerModal" aria-label="Close"><span data-icon="X"></span></button>
+          </div>
+          <form id="formAddMcpServer" style="padding: 20px; display: flex; flex-direction: column; gap: 14px;">
+            <div>
+              <label
+                style="display: block; font-size: 11px; font-weight: 600; color: var(--text-muted); margin-bottom: 6px;">Server
+                Display Name</label>
+              <input type="text" id="addServerName" class="mcp-search-input"
+                style="width: 100%; box-sizing: border-box;" placeholder="e.g. Remote AI Design Partner" required />
+            </div>
+            <div>
+              <label
+                style="display: block; font-size: 11px; font-weight: 600; color: var(--text-muted); margin-bottom: 6px;">Transport
+                Protocol</label>
+              <select id="addServerTransportType" class="mcp-select" style="width: 100%; box-sizing: border-box;">
+                <option value="http-stream">Streamable HTTP (Remote / HTTPS)</option>
+                <option value="stdio">Stdio Process (Local executable)</option>
+              </select>
+            </div>
+            <div id="addServerHttpFields">
+              <label
+                style="display: block; font-size: 11px; font-weight: 600; color: var(--text-muted); margin-bottom: 6px;">Endpoint
+                URL</label>
+              <input type="url" id="addServerEndpoint" class="mcp-search-input"
+                style="width: 100%; box-sizing: border-box;" placeholder="https://api.example.com/mcp" />
+            </div>
+            <div id="addServerStdioFields" style="display: none;">
+              <label
+                style="display: block; font-size: 11px; font-weight: 600; color: var(--text-muted); margin-bottom: 6px;">Executable
+                Command / Binary</label>
+              <input type="text" id="addServerCommand" class="mcp-search-input"
+                style="width: 100%; box-sizing: border-box;" placeholder="node /path/to/server.js" />
+            </div>
+            <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px;">
+              <button type="button" class="mcp-btn-secondary" id="btnCancelAddServer">Cancel</button>
+              <button type="submit" class="mcp-btn-primary">Connect Server</button>
+            </div>
+          </form>
+        </div>
+      </div>
+            <!-- External Design Import Engine Modal (MD/Design.md) -->
+            <div class="modal-overlay" id="modalImportDesign"
+              style="display: none; position: fixed; inset: 0; background: rgba(5,7,15,0.85); backdrop-filter: blur(8px); z-index: 9999; align-items: center; justify-content: center;">
+              <div
+                style="width: 680px; max-width: 95vw; background: var(--bg-panel); border: 1px solid var(--border-subtle); border-radius: 14px; box-shadow: 0 25px 60px rgba(0,0,0,0.4); overflow: hidden; display: flex; flex-direction: column;">
+                <div
+                  style="padding: 18px 24px; border-bottom: 1px solid var(--border-subtle); display: flex; align-items: center; justify-content: space-between; background: var(--bg-surface);">
+                  <div style="display: flex; align-items: center; gap: 10px;">
+                    <div
+                      style="width: 32px; height: 32px; border-radius: 8px; background: rgba(192,132,252,0.15); border: 1px solid #c084fc; display: flex; align-items: center; justify-content: center; font-size: 16px;">
+                      <span data-icon="Upload"></span></div>
+                    <div>
+                      <div style="font-size: 15px; font-weight: 700; color: var(--text-main);">External Design Import
+                        Engine</div>
+                      <div style="font-size: 11px; color: var(--text-muted);">Conforms to MD/Design.md — Sketch, Figma,
+                        SVG, Adobe XD & .dforge</div>
+                    </div>
+                  </div>
+                  <button class="menu-dropdown-btn-sm" id="btnCloseImportModal"
+                    onclick="document.getElementById('modalImportDesign').style.display='none'" aria-label="Close"><span data-icon="X"></span></button>
+                </div>
+
+                <div
+                  style="padding: 24px; display: flex; flex-direction: column; gap: 18px; max-height: 75vh; overflow-y: auto;">
+                  <section style="border: 1px solid rgba(192,132,252,0.35); border-radius: 12px; padding: 14px; background: rgba(192,132,252,0.06);">
+                    <div style="font-size: 13px; font-weight: 700; color: var(--text-main); margin-bottom: 5px;">Import a Figma cloud file</div>
+                    <div style="font-size: 11px; color: var(--text-muted); margin-bottom: 10px;">Uses the official Figma REST API for files you can access. The personal access token is sent directly from this browser and cleared after the request; it is not saved. This does not decode local .fig binaries.</div>
+                    <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
+                      <input id="figmaApiFileUrl" type="url" autocomplete="off" placeholder="https://www.figma.com/design/…" class="mcp-search-input" style="flex: 1; min-width: 220px;">
+                      <input id="figmaApiToken" type="password" autocomplete="off" placeholder="Figma personal access token" class="mcp-search-input" style="flex: 1; min-width: 200px;">
+                      <button id="btnImportFigmaApi" type="button" class="mcp-btn-primary">Fetch Figma file</button>
+                    </div>
+                    <div id="figmaApiStatus" role="status" aria-live="polite" style="font-size: 11px; color: var(--text-muted); margin-top: 8px;"></div>
+                  </section>
+                  <!-- Dropzone -->
+                  <div id="importDropZone"
+                    style="border: 2px dashed var(--brand-accent); border-radius: 12px; padding: 28px 20px; text-align: center; background: var(--bg-hover); cursor: pointer; transition: all 0.2s ease;">
+                    <div style="font-size: 32px; margin-bottom: 8px;"><span data-icon="Folder"></span></div>
+                    <div style="font-size: 14px; font-weight: 600; color: var(--text-main); margin-bottom: 4px;">Drag &
+                      drop your design file here, or click to browse</div>
+                    <div style="font-size: 11px; color: var(--text-muted);">Imports .sketch archives, Adobe XD (.xd, basic layers), Figma interchange JSON, SVG, static React JSX/TSX, and .dforge.
+                      Native Figma files (.fig, .jam, .deck, .buzz, .site, .make) can't be read: export SVG or use Figma API JSON.</div>
+                    <input type="file" id="externalDesignFileInput" style="display: none;"
+                    accept=".sketch,.sketch.json,.fig,.figma.json,.jam,.deck,.buzz,.site,.make,.xd,.xd.json,.svg,.jsx,.tsx,.js,.ts,.json,.dforge">
+                  </div>
+                  <div style="display: flex; gap: 8px; align-items: center;">
+                    <button class="menu-dropdown-btn" type="button" id="btnImportReactFolder"><span data-icon="Folder"></span> Import React project folder</button>
+                    <span style="font-size: 11px; color: var(--text-muted);">Static source only; project scripts are not executed.</span>
+                    <input type="file" id="reactProjectFolderInput" accept=".jsx,.tsx,.js,.ts,.css" webkitdirectory directory multiple style="display: none;">
+                  </div>
+
+                  <!-- Quick Demo Presets -->
+                  <div>
+                    <div
+                      style="font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; color: var(--text-dim); margin-bottom: 8px;">
+                      Or Try Sample Design Files</div>
+                    <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                      <button class="menu-dropdown-btn" id="btnSampleSketch"
+                        style="font-size: 11px; border: 1px solid rgba(245,158,11,0.3); color: var(--status-warning-text);"><span data-icon="Gem"></span> Sketch
+                        Mobile App Flow</button>
+                      <button class="menu-dropdown-btn" id="btnSampleFigma"
+                        style="font-size: 11px; border: 1px solid rgba(192,132,252,0.3); color: var(--purple-text);"><span data-icon="Palette"></span> Figma Cloud
+                        SaaS Dashboard</button>
+                      <button class="menu-dropdown-btn" id="btnSampleSvg"
+                        style="font-size: 11px; border: 1px solid rgba(56,189,248,0.3); color: var(--info-text);"><span data-icon="Ruler"></span> Illustrator
+                        SVG Vector Art</button>
+                    </div>
+                  </div>
+
+                  <!-- Live Fidelity Preview Report Card -->
+                  <div id="importFidelityCard"
+                    style="display: none; background: var(--bg-surface); border: 1px solid var(--border-subtle); border-radius: 10px; padding: 16px;">
+                    <div
+                      style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px;">
+                      <div style="display: flex; align-items: center; gap: 8px;">
+                        <span style="font-size: 13px; font-weight: 700; color: var(--text-main);">Import Fidelity
+                          Diagnostics</span>
+                        <span id="importFidelityBadge"
+                          style="font-size: 11px; padding: 2px 8px; border-radius: 9999px; background: rgba(16,185,129,0.15); color: var(--status-success-text); font-weight: 700;">100%
+                          High Fidelity</span>
+                      </div>
+                      <span id="importSourceTag"
+                        style="font-size: 11px; color: var(--text-muted); font-family: monospace;">SKETCH</span>
+                    </div>
+
+                    <div
+                      style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 12px; background: var(--bg-input); padding: 10px; border-radius: 8px; border: 1px solid var(--border-subtle);">
+                      <div style="text-align: center;">
+                        <div style="font-size: 11px; color: var(--text-dim);">Pages</div>
+                        <div id="statImportPages" style="font-size: 14px; font-weight: 700; color: var(--text-main);">1
+                        </div>
+                      </div>
+                      <div style="text-align: center;">
+                        <div style="font-size: 11px; color: var(--text-dim);">Layers</div>
+                        <div id="statImportNodes" style="font-size: 14px; font-weight: 700; color: var(--text-main);">18
+                        </div>
+                      </div>
+                      <div style="text-align: center;">
+                        <div style="font-size: 11px; color: var(--text-dim);">Components</div>
+                        <div id="statImportComponents" style="font-size: 14px; font-weight: 700; color: var(--info-text);">3
+                        </div>
+                      </div>
+                      <div style="text-align: center;">
+                        <div style="font-size: 11px; color: var(--text-dim);">Interactions</div>
+                        <div id="statImportInteractions" style="font-size: 14px; font-weight: 700; color: var(--purple-text);">2
+                        </div>
+                      </div>
+                    </div>
+
+                    <div id="importPreservedList" style="font-size: 11px; color: var(--text-muted); line-height: 1.6;">
+                    </div>
+                  </div>
+                </div>
+
+                <div
+                  style="padding: 16px 24px; border-top: 1px solid var(--border-subtle); background: var(--bg-surface); display: flex; justify-content: flex-end; gap: 10px;">
+                  <button class="mcp-btn-secondary"
+                    onclick="document.getElementById('modalImportDesign').style.display='none'">Cancel</button>
+                  <button class="mcp-btn-primary" id="btnCommitImport"
+                    style="display: none; background: var(--brand-action);">Commit Import →</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Bulk Rename Modal (MD/figma-design-page-functional-map.md Cmd+R) -->
+            <div class="modal-overlay" id="modalBulkRename"
+              style="display: none; position: fixed; inset: 0; background: rgba(5,7,15,0.8); backdrop-filter: blur(6px); z-index: 9999; align-items: center; justify-content: center;">
+              <div
+                style="width: 440px; max-width: 90vw; background: var(--bg-panel); border: 1px solid var(--border-subtle); border-radius: 12px; box-shadow: 0 20px 50px rgba(0,0,0,0.4); overflow: hidden;">
+                <div
+                  style="padding: 16px 20px; border-bottom: 1px solid var(--border-subtle); display: flex; align-items: center; justify-content: space-between; background: var(--bg-surface);">
+                  <span style="font-size: 14px; font-weight: 700; color: var(--text-main);">Rename Layers (⌘R)</span>
+                  <button class="menu-dropdown-btn-sm"
+                    onclick="document.getElementById('modalBulkRename').style.display='none'" aria-label="Close"><span data-icon="X"></span></button>
+                </div>
+                <form id="formBulkRename" style="padding: 20px; display: flex; flex-direction: column; gap: 12px;">
+                  <div>
+                    <label
+                      style="display: block; font-size: 11px; font-weight: 600; color: var(--text-muted); margin-bottom: 6px;">Name
+                      Pattern (use $n for sequential numbers)</label>
+                    <input type="text" id="bulkRenamePattern" class="mcp-search-input"
+                      style="width: 100%; box-sizing: border-box;" placeholder="e.g. Card / $n or Row #$N"
+                      value="Card / $n" required />
+                  </div>
+                  <div>
+                    <label
+                      style="display: block; font-size: 11px; font-weight: 600; color: var(--text-muted); margin-bottom: 6px;">Find
+                      in Name (Optional)</label>
+                    <input type="text" id="bulkRenameFind" class="mcp-search-input"
+                      style="width: 100%; box-sizing: border-box;" placeholder="e.g. Rectangle" />
+                  </div>
+                  <div>
+                    <label
+                      style="display: block; font-size: 11px; font-weight: 600; color: var(--text-muted); margin-bottom: 6px;">Replace
+                      with (Optional)</label>
+                    <input type="text" id="bulkRenameReplace" class="mcp-search-input"
+                      style="width: 100%; box-sizing: border-box;" placeholder="e.g. Card Background" />
+                  </div>
+                  <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 10px;">
+                    <button type="button" class="mcp-btn-secondary"
+                      onclick="document.getElementById('modalBulkRename').style.display='none'">Cancel</button>
+                    <button type="submit" class="mcp-btn-primary">Rename Layers</button>
+                  </div>
+                </form>
+              </div>
+            </div>
+
+            <!-- Floating Interactive Onboarding Tour Callout Card (Section 15.2) -->
+            <div id="tourCalloutCard"
+              style="display: none; position: fixed; z-index: 10000; bottom: 80px; right: 380px; width: 340px; background: var(--surface-input); border: 1px solid #3b82f6; border-radius: 10px; box-shadow: 0 10px 25px rgba(0,0,0,0.5); padding: 16px; color: var(--text-main);">
+              <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px;">
+                <span id="tourStepTitle" style="font-size: 13px; font-weight: 700; color: var(--info-text);">1. Infinite
+                  Canvas</span>
+                <button id="btnCloseTour"
+                  style="background: none; border: none; color: var(--text-muted); cursor: pointer; font-size: 14px;" aria-label="Close"><span data-icon="X"></span></button>
+              </div>
+              <p id="tourStepContent" style="font-size: 12px; line-height: 1.5; color: var(--text-secondary); margin-bottom: 14px;">
+              </p>
+              <div style="display: flex; align-items: center; justify-content: space-between;">
+                <span id="tourStepCounter" style="font-size: 11px; color: var(--text-muted);">Step 1 of 6</span>
+                <div style="display: flex; gap: 8px;">
+                  <button class="menu-dropdown-btn-sm" id="btnTourPrev" style="font-size: 11px;">Back</button>
+                  <button class="btn-primary" id="btnTourNext" style="font-size: 11px; padding: 4px 10px;">Next
+                    →</button>
+                </div>
+              </div>
+            </div>
+            <!-- Modals for Unified Design System (Sections 9, 10, 11, 12, 13, 17) -->
+
+            <!-- 1. AI Generate Tokens Guided Wizard (Section 9) -->
+            <div class="ds-modal-backdrop" id="modalAiGenerateTokens" style="display: none;">
+              <div class="ds-modal-box" style="max-width: 860px;">
+                <div class="ds-modal-header">
+                  <div class="ds-modal-title">
+                    <span style="color: #8b5cf6;"><span data-icon="Sparkles"></span></span>
+                    <span>AI Generate Tokens Guided Wizard</span>
+                  </div>
+                  <button class="menu-dropdown-btn-sm" id="btnCloseModalAiTokens" aria-label="Close"><span data-icon="X"></span></button>
+                </div>
+                <div class="ds-modal-body">
+                  <div id="aiTokensStep1">
+                    <div style="font-size: 13px; font-weight: 700; color: var(--text-main); margin-bottom: 12px;">Step 1: System
+                      Context & Brand Parameters</div>
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 16px;">
+                      <div>
+                        <label
+                          style="display: block; font-size: 11px; font-weight: 600; color: var(--text-muted); margin-bottom: 4px;">System
+                          Name</label>
+                        <input type="text" id="aiTokensSystemName" class="mcp-search-input"
+                          style="width: 100%; box-sizing: border-box;" value="Fintech Experience Design System">
+                      </div>
+                      <div>
+                        <label
+                          style="display: block; font-size: 11px; font-weight: 600; color: var(--text-muted); margin-bottom: 4px;">Brand
+                          Name (Optional)</label>
+                        <input type="text" id="aiTokensBrandName" class="mcp-search-input"
+                          style="width: 100%; box-sizing: border-box;" value="NovaBank">
+                      </div>
+                      <div>
+                        <label
+                          style="display: block; font-size: 11px; font-weight: 600; color: var(--text-muted); margin-bottom: 4px;">Industry
+                          / Use Case</label>
+                        <select id="aiTokensIndustry" class="mcp-search-input"
+                          style="width: 100%; box-sizing: border-box;">
+                          <option value="fintech" selected>Fintech & Banking</option>
+                          <option value="saas">B2B SaaS</option>
+                          <option value="ecommerce">E-Commerce & Retail</option>
+                          <option value="enterprise">Enterprise Systems</option>
+                          <option value="healthcare">Healthcare</option>
+                          <option value="technical">Developer & Technical Tools</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label
+                          style="display: block; font-size: 11px; font-weight: 600; color: var(--text-muted); margin-bottom: 4px;">Design
+                          Direction</label>
+                        <select id="aiTokensDirection" class="mcp-search-input"
+                          style="width: 100%; box-sizing: border-box;">
+                          <option value="minimal" selected>Minimal & Modern</option>
+                          <option value="corporate">Corporate & Structured</option>
+                          <option value="expressive">Expressive & High-Impact</option>
+                          <option value="playful">Playful & Friendly</option>
+                          <option value="luxury">Luxury & Editorial</option>
+                          <option value="technical">Technical & Dense</option>
+                        </select>
+                      </div>
+                    </div>
+
+                    <div style="margin-bottom: 16px;">
+                      <label
+                        style="display: block; font-size: 11px; font-weight: 600; color: var(--text-muted); margin-bottom: 4px;">Primary
+                        Brand Color</label>
+                      <div style="display: flex; align-items: center; gap: 10px;">
+                        <input type="color" id="aiTokensBrandColorPicker" value="#2563eb"
+                          style="width: 36px; height: 36px; border-radius: 6px; border: 1px solid #334155; cursor: pointer; background: transparent;">
+                        <input type="text" id="aiTokensBrandColorHex" class="mcp-search-input" style="width: 120px;"
+                          value="#2563eb">
+                        <span style="font-size: 11px; color: var(--text-muted);">Seed for primary, secondary, and neutral
+                          scales</span>
+                      </div>
+                    </div>
+
+                    <div style="font-size: 13px; font-weight: 700; color: var(--text-main); margin-bottom: 8px;">Step 2: Token
+                      Categories to Generate</div>
+                    <div class="ds-category-grid" id="aiTokensCategoryGrid">
+                      <label class="ds-category-card selected"><input type="checkbox" value="color" checked> <span data-icon="Palette"></span> Color &
+                        Palettes</label>
+                      <label class="ds-category-card selected"><input type="checkbox" value="typography" checked> <span data-icon="Type"></span>
+                        Typography & Scales</label>
+                      <label class="ds-category-card selected"><input type="checkbox" value="spacing" checked> <span data-icon="Ruler"></span>
+                        Spacing & Density</label>
+                      <label class="ds-category-card selected"><input type="checkbox" value="sizing" checked> <span data-icon="Ruler"></span> Sizing
+                        & Containers</label>
+                      <label class="ds-category-card selected"><input type="checkbox" value="borders" checked> <span data-icon="Square"></span>
+                        Borders & Radii</label>
+                      <label class="ds-category-card selected"><input type="checkbox" value="shadows" checked> <span data-icon="Contrast"></span>
+                        Shadows & Elevation</label>
+                      <label class="ds-category-card selected"><input type="checkbox" value="motion" checked> <span data-icon="Zap"></span> Motion &
+                        Easing</label>
+                      <label class="ds-category-card selected"><input type="checkbox" value="opacity" checked> <span data-icon="Eye"></span>
+                        Opacity & Effects</label>
+                      <label class="ds-category-card selected"><input type="checkbox" value="zindex" checked> <span data-icon="BookOpen"></span> Z-Index
+                        Layering</label>
+                      <label class="ds-category-card selected"><input type="checkbox" value="dataviz" checked> <span data-icon="ChartNoAxesColumn"></span> Data
+                        Visualization</label>
+                      <label class="ds-category-card selected"><input type="checkbox" value="accessibility" checked> <span data-icon="Accessibility"></span>
+                        Accessibility & Focus</label>
+                    </div>
+                  </div>
+
+                  <!-- Proposal Review Step -->
+                  <div id="aiTokensStep2" style="display: none;">
+                    <div
+                      style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px;">
+                      <div>
+                        <span style="font-size: 13px; font-weight: 700; color: var(--text-main);">Step 3: Review Structured
+                          Proposals</span>
+                        <p style="font-size: 11px; color: var(--text-muted); margin-top: 2px;">Review, edit, or reject tokens
+                          before committing. Published tokens will not be silently overwritten.</p>
+                      </div>
+                      <div style="display: flex; gap: 8px;">
+                        <button class="menu-dropdown-btn-sm" id="btnAiTokensSelectAll">Select All</button>
+                        <button class="menu-dropdown-btn-sm" id="btnAiTokensDeselectAll">Deselect All</button>
+                      </div>
+                    </div>
+                    <div style="max-height: 380px; overflow-y: auto; border: 1px solid #334155; border-radius: 8px;">
+                      <table class="ds-proposal-table" id="aiTokensProposalsTable">
+                        <thead>
+                          <tr>
+                            <th style="width: 32px;"><input type="checkbox" id="aiTokensCheckAll" checked></th>
+                            <th>Token Name</th>
+                            <th>Category</th>
+                            <th>Type</th>
+                            <th>Value / Mapping</th>
+                            <th>Action</th>
+                            <th>Reason</th>
+                          </tr>
+                        </thead>
+                        <tbody id="aiTokensProposalsBody"></tbody>
+                      </table>
+                    </div>
+                  </div>
+                </div>
+                <div class="ds-modal-footer">
+                  <button class="ds-action-btn" id="btnAiTokensBack" style="display: none;">← Back</button>
+                  <button class="ds-action-btn" id="btnAiTokensCancel">Cancel</button>
+                  <button class="ds-action-btn ai" id="btnAiTokensGenerate"><span data-icon="Zap"></span> Generate Proposals</button>
+                  <button class="ds-action-btn primary" id="btnAiTokensCommit" style="display: none;"><span data-icon="Check" data-icon-size="13"></span> Commit Approved
+                    Tokens</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- 2. Responsive Token Adaptations Modal (Section 10) -->
+            <div class="ds-modal-backdrop" id="modalResponsiveTokens" style="display: none;">
+              <div class="ds-modal-box" style="max-width: 800px;">
+                <div class="ds-modal-header">
+                  <div class="ds-modal-title">
+                    <span style="color: var(--info-text);"><span data-icon="Tablet"></span></span>
+                    <span>Responsive Token Adaptation Engine</span>
+                  </div>
+                  <button class="menu-dropdown-btn-sm" id="btnCloseModalResponsive" aria-label="Close"><span data-icon="X"></span></button>
+                </div>
+                <div class="ds-modal-body">
+                  <p style="font-size: 12px; color: var(--text-muted); margin-bottom: 16px;">
+                    Derive tablet (max-width: 1024px) and mobile (max-width: 767px) token overrides from the desktop
+                    source collection. Preserves base desktop values while generating standard responsive CSS media
+                    queries.
+                  </p>
+                  <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 16px;">
+                    <div>
+                      <label
+                        style="display: block; font-size: 11px; font-weight: 600; color: var(--text-muted); margin-bottom: 4px;">Target
+                        Viewport Adaptations</label>
+                      <select id="responsiveTargetsSelect" class="mcp-search-input"
+                        style="width: 100%; box-sizing: border-box;">
+                        <option value="both" selected>Both Tablet & Mobile</option>
+                        <option value="tablet">Tablet Only (768px - 1024px)</option>
+                        <option value="mobile">Mobile Only (≤767px)</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label
+                        style="display: block; font-size: 11px; font-weight: 600; color: var(--text-muted); margin-bottom: 4px;">Categories
+                        to Adapt</label>
+                      <div style="display: flex; gap: 10px; margin-top: 6px;">
+                        <label style="font-size: 11px; color: var(--text-secondary);"><input type="checkbox" id="respCatSpacing"
+                            checked> Spacing</label>
+                        <label style="font-size: 11px; color: var(--text-secondary);"><input type="checkbox" id="respCatTypography"
+                            checked> Typography</label>
+                        <label style="font-size: 11px; color: var(--text-secondary);"><input type="checkbox" id="respCatSizing"
+                            checked> Sizing</label>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div id="responsivePreviewContainer" style="display: none; margin-top: 16px;">
+                    <div style="font-size: 12px; font-weight: 700; color: var(--text-main); margin-bottom: 8px;">Generated
+                      Responsive CSS Media Queries</div>
+                    <pre id="responsiveCssOutput"
+                      style="background: var(--surface-input); border: 1px solid #334155; border-radius: 6px; padding: 12px; font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--info-text); max-height: 200px; overflow-y: auto;"></pre>
+                  </div>
+                </div>
+                <div class="ds-modal-footer">
+                  <button class="ds-action-btn" id="btnCancelResponsive">Cancel</button>
+                  <button class="ds-action-btn" id="btnGenerateResponsive">Generate Adaptations</button>
+                  <button class="ds-action-btn primary" id="btnCommitResponsive" style="display: none;">Commit
+                    Responsive Overrides</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- 3. Component Variable Extraction Modal (Section 11) -->
+            <div class="ds-modal-backdrop" id="modalComponentVariables" style="display: none;">
+              <div class="ds-modal-box" style="max-width: 760px;">
+                <div class="ds-modal-header">
+                  <div class="ds-modal-title">
+                    <span style="color: var(--status-success-text);"><span data-icon="Type"></span></span>
+                    <span>Explicit AI Variable Extraction (Component-Level)</span>
+                  </div>
+                  <button class="menu-dropdown-btn-sm" id="btnCloseModalCompVars" aria-label="Close"><span data-icon="X"></span></button>
+                </div>
+                <div class="ds-modal-body">
+                  <p style="font-size: 12px; color: var(--text-muted); margin-bottom: 14px;">
+                    Inspects the selected component or layer properties, identifying reusable values, and maps them to
+                    existing design tokens or proposes new variables. Appearance is strictly preserved.
+                  </p>
+                  <div id="compVarsSelectionInfo"
+                    style="font-size: 12px; font-weight: 600; color: var(--info-text); margin-bottom: 12px;"></div>
+                  <div style="max-height: 320px; overflow-y: auto; border: 1px solid #334155; border-radius: 8px;">
+                    <table class="ds-proposal-table" id="compVarsTable">
+                      <thead>
+                        <tr>
+                          <th style="width: 32px;"><input type="checkbox" id="compVarsCheckAll" checked></th>
+                          <th>Property</th>
+                          <th>Raw Value</th>
+                          <th>Proposed Variable / Token</th>
+                          <th>Action</th>
+                        </tr>
+                      </thead>
+                      <tbody id="compVarsBody"></tbody>
+                    </table>
+                  </div>
+                </div>
+                <div class="ds-modal-footer">
+                  <button class="ds-action-btn" id="btnCancelCompVars">Cancel</button>
+                  <button class="ds-action-btn primary" id="btnCommitCompVars">Bind Approved Variables</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- 3b. Add Variable to Component Modal (Spec Part A, Section 2) -->
+            <div class="ds-modal-backdrop" id="modalAddVariableToComponent" style="display: none;">
+              <div class="ds-modal-box" style="max-width: 960px; width: 92vw;">
+                <div class="ds-modal-header">
+                  <div class="ds-modal-title">
+                    <span style="color: var(--info-text);"><span data-icon="Layers"></span></span>
+                    <span>Which variable would you like to add to this component?</span>
+                  </div>
+                  <button class="menu-dropdown-btn-sm" id="btnCloseModalAddVar" aria-label="Close"><span data-icon="X"></span></button>
+                </div>
+                <div class="ds-modal-body">
+                  <div style="display: flex; gap: 20px; align-items: stretch;">
+                    <!-- Left: Property, Filters & Variable List -->
+                    <div style="flex: 1; min-width: 0; display: flex; flex-direction: column;">
+                      <p style="font-size: 12px; color: var(--text-muted); margin-bottom: 12px;">
+                        Select an available variable from your active design system. Type compatibility is strictly verified before binding.
+                      </p>
+
+                      <!-- Target Property Selector -->
+                      <div style="margin-bottom: 12px; display: flex; align-items: center; justify-content: space-between; background: var(--bg-surface); padding: 8px 12px; border-radius: 6px; border: 1px solid var(--border-subtle);">
+                        <label style="font-size: 11px; font-weight: 600; color: var(--text-main);">Target Property on Layer:</label>
+                        <select class="prop-select" id="addVarTargetProperty" style="min-width: 200px; font-size: 11px;"></select>
+                      </div>
+
+                      <!-- Search & Category Filters -->
+                      <div style="display: flex; gap: 8px; margin-bottom: 10px;">
+                        <input type="text" class="prop-input" id="addVarSearchInput" placeholder="Search variables by name, value or type..." style="flex: 1; padding: 6px 10px; font-size: 11px;">
+                      </div>
+                      <div class="ds-filter-pills" id="addVarCategoryPills" style="display: flex; gap: 4px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 12px;">
+                        <button type="button" class="ds-filter-pill active" data-category="all">All</button>
+                        <button type="button" class="ds-filter-pill" data-category="color">Color</button>
+                        <button type="button" class="ds-filter-pill" data-category="typography">Typography</button>
+                        <button type="button" class="ds-filter-pill" data-category="spacing">Spacing</button>
+                        <button type="button" class="ds-filter-pill" data-category="sizing">Sizing</button>
+                        <button type="button" class="ds-filter-pill" data-category="radius">Radius</button>
+                        <button type="button" class="ds-filter-pill" data-category="border">Border</button>
+                        <button type="button" class="ds-filter-pill" data-category="shadow">Shadow</button>
+                        <button type="button" class="ds-filter-pill" data-category="opacity">Opacity</button>
+                        <button type="button" class="ds-filter-pill" data-category="layout">Layout</button>
+                        <button type="button" class="ds-filter-pill" data-category="boolean">Boolean</button>
+                        <button type="button" class="ds-filter-pill" data-category="custom">Custom</button>
+                      </div>
+
+                      <!-- Variable Items Grid/List -->
+                      <div id="addVarItemsList" style="max-height: 280px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; padding-right: 4px;"></div>
+                    </div>
+
+                    <!-- Right: Live Variable & Component Viewport -->
+                    <div id="addVarViewportBox" style="width: 340px; flex-shrink: 0; background: var(--bg-surface); border: 1px solid var(--border-subtle); border-radius: 8px; padding: 14px; display: flex; flex-direction: column; gap: 12px;">
+                      <div style="display: flex; align-items: center; justify-content: space-between;">
+                        <span style="font-weight: 700; font-size: 11px; color: var(--text-main); display: flex; align-items: center; gap: 6px;">
+                          <span data-icon="Eye"></span> Variable Viewport
+                        </span>
+                        <span id="addVarPreviewTypeTag" style="font-size: 9px; padding: 2px 6px; border-radius: 4px; background: rgba(56,189,248,0.15); color: var(--info-text); font-weight: 600;">LIVE PREVIEW</span>
+                      </div>
+
+                      <!-- Visual Swatch / Specimen Stage -->
+                      <div id="addVarViewportStage" style="min-height: 120px; border-radius: 6px; background: var(--bg-surface); border: 1px dashed var(--border-subtle); display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 12px; text-align: center;">
+                        <div style="font-size: 11px; color: var(--text-muted);">Select a variable on the left to inspect its live visual viewport.</div>
+                      </div>
+
+                      <!-- Variable Details Breakdown -->
+                      <div id="addVarViewportDetails" style="font-size: 10px; color: var(--text-dim); line-height: 1.5; padding: 8px; background: rgba(255,255,255,0.02); border-radius: 6px; border: 1px solid rgba(255,255,255,0.05); display: none;"></div>
+
+                      <!-- Component Live Simulation Preview -->
+                      <div style="border-top: 1px solid var(--border-subtle); padding-top: 10px;">
+                        <div style="font-size: 10px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; margin-bottom: 6px;">Component Live Simulation</div>
+                        <div id="addVarCompSimStage" style="min-height: 80px; border-radius: 6px; background: rgba(0, 0, 0, 0.25); border: 1px solid var(--border-subtle); display: flex; align-items: center; justify-content: center; padding: 10px;">
+                          <div style="font-size: 11px; color: var(--text-muted);">Ready to simulate binding...</div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <div class="ds-modal-footer">
+                  <button class="ds-action-btn" id="btnCancelAddVar">Cancel</button>
+                  <button class="ds-action-btn primary" id="btnCommitAddVar" disabled style="opacity: 0.6; cursor: not-allowed;">Bind Variable</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- 3c. Replace Component Modal (Spec Part A, Section 3) -->
+            <div class="ds-modal-backdrop" id="modalReplaceComponent" style="display: none;">
+              <div class="ds-modal-box" style="max-width: 980px; width: 92vw;">
+                <div class="ds-modal-header">
+                  <div class="ds-modal-title">
+                    <span style="color: #a855f7;"><span data-icon="RefreshCw"></span></span>
+                    <span>Replace Component</span>
+                  </div>
+                  <button class="menu-dropdown-btn-sm" id="btnCloseModalReplaceComp" aria-label="Close"><span data-icon="X"></span></button>
+                </div>
+                <div class="ds-modal-body">
+                  <div style="display: flex; gap: 20px; align-items: stretch;">
+                    <!-- Left: Search & Component Grid -->
+                    <div style="flex: 1; min-width: 0; display: flex; flex-direction: column;">
+                      <p style="font-size: 12px; color: var(--text-muted); margin-bottom: 12px;">
+                        Select a replacement component from Material UI or your Design System catalog. Transferable properties, compatible variable bindings, and prototype interactions will be safely preserved.
+                      </p>
+
+                      <div style="margin-bottom: 10px;">
+                        <input type="text" class="prop-input" id="replaceCompSearchInput" placeholder="Search replacement components (Button, Card, TextField, Alert, etc.)..." style="width: 100%; padding: 6px 10px; font-size: 11px;">
+                      </div>
+
+                      <div id="replaceCompCatalogGrid" style="max-height: 280px; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 8px; margin-bottom: 10px;"></div>
+                    </div>
+
+                    <!-- Right: Component Preview Viewport Box -->
+                    <div id="replaceCompViewportBox" style="width: 350px; flex-shrink: 0; background: var(--bg-surface); border: 1px solid var(--border-subtle); border-radius: 8px; padding: 14px; display: flex; flex-direction: column; gap: 12px;">
+                      <div style="display: flex; align-items: center; justify-content: space-between;">
+                        <span style="font-weight: 700; font-size: 11px; color: var(--text-main); display: flex; align-items: center; gap: 6px;">
+                          <span data-icon="Eye"></span> Component Viewport
+                        </span>
+                        <span id="replaceCompPreviewTag" style="font-size: 9px; padding: 2px 6px; border-radius: 4px; background: rgba(168,85,247,0.15); color: var(--purple-text); font-weight: 600;">INTERACTIVE PREVIEW</span>
+                      </div>
+
+                      <!-- Viewport Visual Stage -->
+                      <div id="replaceCompViewportStage" style="min-height: 140px; border-radius: 6px; background: var(--bg-surface); border: 1px dashed var(--border-subtle); display: flex; align-items: center; justify-content: center; padding: 14px;">
+                        <div style="font-size: 11px; color: var(--text-muted);">Select a component on the left to preview it in this viewport.</div>
+                      </div>
+
+                      <!-- Transferability Analysis Preview -->
+                      <div id="replaceCompTransferReport" style="background: rgba(255,255,255,0.02); border: 1px solid var(--border-subtle); border-radius: 6px; padding: 10px; font-size: 11px; display: none;">
+                        <div style="font-weight: 700; color: var(--text-main); margin-bottom: 4px;">Transfer Compatibility Analysis:</div>
+                        <div id="replaceCompTransferDetails" style="color: var(--text-dim); line-height: 1.5;"></div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <div class="ds-modal-footer">
+                  <button class="ds-action-btn" id="btnCancelReplaceComp">Cancel</button>
+                  <button class="ds-action-btn primary" id="btnConfirmReplaceComp" disabled style="opacity: 0.6; cursor: not-allowed; background: #a855f7;">Confirm Replacement</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- 3d. Replace Variable Modal (Spec Part A, Section 3) -->
+            <div class="ds-modal-backdrop" id="modalReplaceVariable" style="display: none;">
+              <div class="ds-modal-box" style="max-width: 960px; width: 90vw;">
+                <div class="ds-modal-header">
+                  <div class="ds-modal-title">
+                    <span style="color: var(--info-text);"><span data-icon="Repeat"></span></span>
+                    <span>Replace Variable Binding</span>
+                  </div>
+                  <button class="menu-dropdown-btn-sm" id="btnCloseModalReplaceVar" aria-label="Close"><span data-icon="X"></span></button>
+                </div>
+                <div class="ds-modal-body">
+                  <div style="display: flex; gap: 20px; align-items: stretch;">
+                    <!-- Left: Current info & Candidates -->
+                    <div style="flex: 1; min-width: 0; display: flex; flex-direction: column;">
+                      <p style="font-size: 12px; color: var(--text-muted); margin-bottom: 12px;">
+                        Select a compatible replacement variable. Current bindings on this layer will update cleanly without altering unrelated properties.
+                      </p>
+                      <div id="replaceVarCurrentInfo" style="margin-bottom: 12px; padding: 10px; background: var(--bg-surface); border-radius: 6px; border: 1px solid var(--border-subtle); font-size: 11px;"></div>
+                      <div id="replaceVarCandidatesList" style="max-height: 280px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px;"></div>
+                    </div>
+
+                    <!-- Right: Live Variable Viewport & Simulation Box -->
+                    <div id="replaceVarViewportBox" style="width: 340px; flex-shrink: 0; background: var(--bg-surface); border: 1px solid var(--border-subtle); border-radius: 8px; padding: 14px; display: flex; flex-direction: column; gap: 12px;">
+                      <div style="display: flex; align-items: center; justify-content: space-between;">
+                        <span style="font-weight: 700; font-size: 11px; color: var(--text-main); display: flex; align-items: center; gap: 6px;">
+                          <span data-icon="Eye"></span> Variable Viewport
+                        </span>
+                        <span id="replaceVarPreviewTypeTag" style="font-size: 9px; padding: 2px 6px; border-radius: 4px; background: rgba(56,189,248,0.15); color: var(--info-text); font-weight: 600;">LIVE PREVIEW</span>
+                      </div>
+
+                      <!-- Visual Swatch / Specimen Stage -->
+                      <div id="replaceVarViewportStage" style="min-height: 120px; border-radius: 6px; background: var(--bg-surface); border: 1px dashed var(--border-subtle); display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 12px; text-align: center;">
+                        <div style="font-size: 11px; color: var(--text-muted);">Select a replacement variable on the left to inspect its live visual viewport.</div>
+                      </div>
+
+                      <!-- Variable Details Breakdown -->
+                      <div id="replaceVarViewportDetails" style="font-size: 10px; color: var(--text-dim); line-height: 1.5; padding: 8px; background: rgba(255,255,255,0.02); border-radius: 6px; border: 1px solid rgba(255,255,255,0.05); display: none;"></div>
+
+                      <!-- Component Live Simulation Preview -->
+                      <div style="border-top: 1px solid var(--border-subtle); padding-top: 10px;">
+                        <div style="font-size: 10px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; margin-bottom: 6px;">Component Live Simulation</div>
+                        <div id="replaceVarCompSimStage" style="min-height: 80px; border-radius: 6px; background: rgba(0, 0, 0, 0.25); border: 1px solid var(--border-subtle); display: flex; align-items: center; justify-content: center; padding: 10px;">
+                          <div style="font-size: 11px; color: var(--text-muted);">Ready to simulate replacement...</div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <div class="ds-modal-footer">
+                  <button class="ds-action-btn" id="btnCancelReplaceVar">Cancel</button>
+                  <button class="ds-action-btn primary" id="btnConfirmReplaceVar" disabled style="opacity: 0.6; cursor: not-allowed;">Confirm Replacement</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- 3e. Component & Variable Comprehensive Audit Modal (Spec Part A, Section 1) -->
+            <div class="ds-modal-backdrop" id="modalAuditComponent" style="display: none;">
+              <div class="ds-modal-box" style="max-width: 820px;">
+                <div class="ds-modal-header">
+                  <div class="ds-modal-title">
+                    <span style="color: var(--status-success-text);"><span data-icon="CheckCircle2"></span></span>
+                    <span id="auditModalTitle">Component & Variable Audit</span>
+                  </div>
+                  <button class="menu-dropdown-btn-sm" id="btnCloseModalAuditComp" aria-label="Close"><span data-icon="X"></span></button>
+                </div>
+                <div class="ds-modal-body">
+                  <div id="auditMetricsSummary" style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 14px;"></div>
+                  <div style="max-height: 320px; overflow-y: auto; border: 1px solid var(--border-subtle); border-radius: 8px;">
+                    <table class="ds-proposal-table" id="auditTable">
+                      <thead>
+                        <tr>
+                          <th>Property</th>
+                          <th>Category</th>
+                          <th>Current Value</th>
+                          <th>Bound Variable / Token</th>
+                          <th>Compatibility</th>
+                          <th>Action</th>
+                        </tr>
+                      </thead>
+                      <tbody id="auditTableBody"></tbody>
+                    </table>
+                  </div>
+                </div>
+                <div class="ds-modal-footer">
+                  <button class="ds-action-btn primary" id="btnCloseAuditCompFooter">Done</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- 4. Import React / DTCG System Modal (Section 13) -->
+            <div class="ds-modal-backdrop" id="modalImportReactSystem" style="display: none;">
+              <div class="ds-modal-box" style="max-width: 800px;">
+                <div class="ds-modal-header">
+                  <div class="ds-modal-title">
+                    <span style="color: var(--purple-text);"><span data-icon="Upload"></span></span>
+                    <span>Import React & DTCG Design System</span>
+                  </div>
+                  <button class="menu-dropdown-btn-sm" id="btnCloseModalImportReact" aria-label="Close"><span data-icon="X"></span></button>
+                </div>
+                <div class="ds-modal-body">
+                  <p style="font-size: 12px; color: var(--text-muted); margin-bottom: 14px;">
+                    Upload W3C DTCG token JSON, Tailwind configuration, CSS/React token sources, or paste source for static analysis.
+                    Source code is inspected only; it is never executed.
+                  </p>
+                  <div style="display: flex; gap: 8px; align-items: center; margin-bottom: 10px;">
+                    <button class="ds-action-btn" type="button" id="btnChooseImportReactFile"><span data-icon="Folder"></span> Choose token/source files</button>
+                    <button class="ds-action-btn" type="button" id="btnChooseReactFolder"><span data-icon="Folder"></span> Choose React project folder</button>
+                    <span style="font-size: 11px; color: var(--text-muted);">Static analysis only; npm/CLI commands are never run.</span>
+                    <input type="file" id="importReactFileInput" accept=".json,.css,.js,.jsx,.ts,.tsx" multiple style="display: none;">
+                    <input type="file" id="importReactFolderInput" accept=".json,.css,.js,.jsx,.ts,.tsx" webkitdirectory directory multiple style="display: none;">
+                  </div>
+                  <div style="margin-bottom: 14px;">
+                    <label
+                      style="display: block; font-size: 11px; font-weight: 600; color: var(--text-muted); margin-bottom: 4px;">Paste
+                      Token JSON / Tailwind Config / React Component Code</label>
+                    <textarea id="importReactSourceInput" class="mcp-search-input"
+                      style="width: 100%; height: 160px; font-family: 'JetBrains Mono', monospace; font-size: 11px; box-sizing: border-box; resize: vertical;"
+                      placeholder='e.g. DTCG JSON:
+{
+  "color": {
+    "brand": {
+      "primary": { "$value": "#2563eb", "$type": "color" }
+    }
+  }
+}'></textarea>
+                  </div>
+                  <div style="display: flex; gap: 12px; align-items: center; margin-bottom: 14px;">
+                    <button class="ds-action-btn" id="btnAnalyzeImportSource"><span data-icon="Search"></span> Analyze & Inspect Structure</button>
+                    <span id="importAnalysisStatus" style="font-size: 11px; color: var(--text-muted);">Waiting for input...</span>
+                  </div>
+
+                  <div id="importReportBox"
+                    style="display: none; background: var(--surface-input); border: 1px solid #334155; border-radius: 8px; padding: 14px;">
+                    <div style="font-size: 12px; font-weight: 700; color: var(--text-main); margin-bottom: 6px;">Import
+                      Compatibility Report</div>
+                    <div id="importReportSummary" style="font-size: 11px; color: var(--text-secondary); line-height: 1.5;"></div>
+                  </div>
+                </div>
+                <div class="ds-modal-footer">
+                  <button class="ds-action-btn" id="btnCancelImportReact">Cancel</button>
+                  <button class="ds-action-btn primary" id="btnCommitImportReact" style="display: none;">Commit Import
+                    to Registry</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- 5. Create Design System From Scratch (Section 12) -->
+            <div class="ds-modal-backdrop" id="modalCreateDesignSystem" style="display: none;">
+              <div class="ds-modal-box" style="max-width: 640px;">
+                <div class="ds-modal-header">
+                  <div class="ds-modal-title">
+                    <span style="color: #0d99ff;"><span data-icon="Plus"></span></span>
+                    <span>Create Design System from Scratch</span>
+                  </div>
+                  <button class="menu-dropdown-btn-sm" id="btnCloseModalCreateDs" aria-label="Close"><span data-icon="X"></span></button>
+                </div>
+                <div class="ds-modal-body">
+                  <div style="margin-bottom: 14px;">
+                    <label
+                      style="display: block; font-size: 11px; font-weight: 600; color: var(--text-muted); margin-bottom: 4px;">System
+                      Name</label>
+                    <input type="text" id="createDsName" class="mcp-search-input"
+                      style="width: 100%; box-sizing: border-box;" value="Enterprise Cloud Design System">
+                  </div>
+                  <div style="margin-bottom: 14px;">
+                    <label
+                      style="display: block; font-size: 11px; font-weight: 600; color: var(--text-muted); margin-bottom: 4px;">Description</label>
+                    <input type="text" id="createDsDesc" class="mcp-search-input"
+                      style="width: 100%; box-sizing: border-box;"
+                      value="Comprehensive token system and component library for cloud services">
+                  </div>
+                  <div>
+                    <label
+                      style="display: block; font-size: 11px; font-weight: 600; color: var(--text-muted); margin-bottom: 6px;">Choose
+                      Foundation Starter</label>
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+                      <label class="ds-category-card selected"><input type="radio" name="dsStarterRadio" value="minimal"
+                          checked> Minimal Modern</label>
+                      <label class="ds-category-card"><input type="radio" name="dsStarterRadio" value="enterprise">
+                        Enterprise SaaS</label>
+                      <label class="ds-category-card"><input type="radio" name="dsStarterRadio" value="fintech"> Fintech
+                        High-Trust</label>
+                      <label class="ds-category-card"><input type="radio" name="dsStarterRadio" value="ecommerce">
+                        E-Commerce Vibrant</label>
+                      <label class="ds-category-card"><input type="radio" name="dsStarterRadio" value="material">
+                        Material Design 3</label>
+                      <label class="ds-category-card"><input type="radio" name="dsStarterRadio" value="blank"> Blank
+                        System</label>
+                    </div>
+                  </div>
+                </div>
+                <div class="ds-modal-footer">
+                  <button class="ds-action-btn" id="btnCancelCreateDs">Cancel</button>
+                  <button class="ds-action-btn primary" id="btnConfirmCreateDs">Create Design System</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- 6. Publish Library Release Modal (Section 17) -->
+            <div class="ds-modal-backdrop" id="modalPublishLibrary" style="display: none;">
+              <div class="ds-modal-box" style="max-width: 580px;">
+                <div class="ds-modal-header">
+                  <div class="ds-modal-title">
+                    <span style="color: #0d99ff;"><span data-icon="ArrowUpRight"></span></span>
+                    <span>Publish Design System Release</span>
+                  </div>
+                  <button class="menu-dropdown-btn-sm" id="btnCloseModalPublish" aria-label="Close"><span data-icon="X"></span></button>
+                </div>
+                <div class="ds-modal-body">
+                  <div style="margin-bottom: 14px;">
+                    <label
+                      style="display: block; font-size: 11px; font-weight: 600; color: var(--text-muted); margin-bottom: 4px;">Release
+                      Version</label>
+                    <input type="text" id="publishDsVersion" class="mcp-search-input"
+                      style="width: 100%; box-sizing: border-box;" value="1.1.0">
+                  </div>
+                  <div style="margin-bottom: 14px;">
+                    <label
+                      style="display: block; font-size: 11px; font-weight: 600; color: var(--text-muted); margin-bottom: 4px;">Release
+                      Notes / Changelog</label>
+                    <textarea id="publishDsChangelog" class="mcp-search-input"
+                      style="width: 100%; height: 80px; box-sizing: border-box; font-size: 12px; resize: vertical;">Added responsive token adaptations and component-level variable bindings.</textarea>
+                  </div>
+                  <div id="publishValidationStatus"
+                    style="font-size: 11px; padding: 10px; border-radius: 6px; background: rgba(16, 185, 129, 0.1); border: 1px solid #10b981; color: var(--status-success-text);">
+                    <span data-icon="Check" data-icon-size="13"></span> All tokens and variable references validated. Zero dangling dependencies.
+                  </div>
+                </div>
+                <div class="ds-modal-footer">
+                  <button class="ds-action-btn" id="btnCancelPublish">Cancel</button>
+                  <button class="ds-action-btn primary" id="btnConfirmPublish">Publish Release</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Figma-Inspired Missing Fonts Modal -->
+            <div class="ds-modal-backdrop" id="modalMissingFonts" style="display: none;">
+              <div class="missing-fonts-modal-box">
+                <div class="ds-modal-header">
+                  <div class="ds-modal-title">
+                    <span style="color: var(--status-warning-text);"><span data-icon="AlertTriangle"></span></span>
+                    <span>Missing fonts</span>
+                  </div>
+                  <button class="menu-dropdown-btn-sm" id="btnCloseMissingFontsModal" aria-label="Close" type="button"><span data-icon="X"></span></button>
+                </div>
+                <div class="ds-modal-body" style="padding: 20px;">
+                  <div class="missing-fonts-description-banner">
+                    <span class="banner-icon"><span data-icon="AlertTriangle"></span></span>
+                    <div>
+                      Some fonts used in this document are not installed on your system. You can choose a replacement font for each missing font, or skip and keep them as-is (just like in Figma).
+                    </div>
+                  </div>
+
+                  <div class="missing-fonts-scan-toolbar">
+                    <button class="ds-action-btn" id="btnScanLocalFonts" type="button" title="Scan installed fonts via browser Local Font Access API">
+                      <span data-icon="RefreshCw"></span> Scan System Fonts
+                    </button>
+                    <span id="systemFontsScanStatus" style="font-size: 11px; color: var(--text-dim);">Probed standard system typography</span>
+                  </div>
+
+                  <div class="missing-fonts-table-container">
+                    <table class="missing-fonts-table">
+                      <thead>
+                        <tr>
+                          <th style="width: 38%;">Missing Font</th>
+                          <th style="width: 22%;">Used In</th>
+                          <th style="width: 40%;">Replace With</th>
+                        </tr>
+                      </thead>
+                      <tbody id="missingFontsTableBody">
+                        <!-- Populated dynamically -->
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+                <div class="ds-modal-footer">
+                  <span id="missingFontsSummaryText" style="font-size: 12px; color: var(--text-dim); margin-right: auto;">0 missing fonts detected</span>
+                  <button class="ds-action-btn" id="btnSkipMissingFonts" type="button">Skip / Keep Missing</button>
+                  <button class="ds-primary-btn" id="btnApplyMissingFonts" type="button" style="background: #f59e0b; color: #0f172a; font-weight: 600;">Replace Fonts</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- 7. Mobile Live Preview QR Code Modal (Blueprint Section 11) -->
+            <div class="modal-backdrop" id="modalMobilePreviewQr"
+              style="display: none; align-items: center; justify-content: center; z-index: 1000; background: rgba(0,0,0,0.7); backdrop-filter: blur(8px);">
+              <div class="modal-window"
+                style="width: 440px; padding: 24px; background: var(--surface-raised); border: 1px solid var(--border-strong); border-radius: var(--radius-lg); box-shadow: 0 20px 50px rgba(0,0,0,0.7);">
+                <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px;">
+                  <div
+                    style="font-size: 16px; font-weight: 700; color: var(--text-primary); display: flex; align-items: center; gap: 8px;">
+                    <span><span data-icon="Tablet"></span></span>
+                    <span>Mobile Live Preview</span>
+                  </div>
+                  <button class="btn-icon-xs" id="btnCloseMobilePreviewQr" aria-label="Close"><span data-icon="X"></span></button>
+                </div>
+                <p style="font-size: 13px; color: var(--text-secondary); line-height: 1.5; margin-bottom: 16px;">
+                  Scan with your phone's camera to run this prototype live in your mobile browser with native gestures,
+                  touch ripple, and safe-area presets.
+                </p>
+                <div id="modalQrSvgContainer"
+                  style="display: flex; justify-content: center; align-items: center; padding: 16px; background: #ffffff; border-radius: 12px; margin-bottom: 14px;">
+                </div>
+                <div id="modalQrUrlText"
+                  style="font-size: 11px; font-family: var(--font-mono); color: var(--text-muted); word-break: break-all; margin-bottom: 16px; text-align: center;">
+                </div>
+                <div style="display: flex; justify-content: flex-end; gap: 10px;">
+                  <button class="menu-dropdown-btn" id="btnCopyMobilePreviewLink" style="font-size: 12px;">Copy
+                    Link</button>
+                  <button class="btn-primary" id="btnOpenMobilePreviewInTab"
+                    style="font-size: 12px; background: var(--brand-action);">Open in New Tab</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- 8. Figma Universal Prompt Modal (Web Figma Experience) -->
+            <div class="figma-modal-backdrop" id="figmaPromptModal" aria-hidden="true">
+              <div class="figma-prompt-dialog" role="dialog" aria-modal="true">
+                <div class="figma-prompt-header">
+                  <div class="figma-prompt-title-row">
+                    <div class="figma-prompt-icon-badge" id="figmaPromptIcon"><span data-icon="Pencil"></span></div>
+                    <div class="figma-prompt-title" id="figmaPromptTitle">Input Required</div>
+                  </div>
+                  <button class="figma-prompt-close" id="btnFigmaPromptClose" title="Cancel (Esc)"><span data-icon="X"></span></button>
+                </div>
+                <div class="figma-prompt-body">
+                  <div class="figma-prompt-subtitle" id="figmaPromptSubtitle">Please enter a value:</div>
+                  <div class="figma-prompt-input-container">
+                    <input type="text" class="figma-prompt-input" id="figmaPromptTextInput" style="display: block;"
+                      autocomplete="off" />
+                    <textarea class="figma-prompt-textarea" id="figmaPromptTextArea" style="display: none;"></textarea>
+                    <div class="figma-prompt-error" id="figmaPromptError"></div>
+                  </div>
+                  <div class="figma-prompt-presets" id="figmaPromptPresetsContainer" style="display: none;">
+                    <span class="figma-preset-label">Presets:</span>
+                    <div id="figmaPromptPresetsList" style="display: flex; gap: 6px; flex-wrap: wrap;"></div>
+                  </div>
+                </div>
+                <div class="figma-prompt-footer">
+                  <button class="figma-btn-cancel" id="btnFigmaPromptCancel">Cancel</button>
+                  <button class="figma-btn-primary" id="btnFigmaPromptConfirm">
+                    <span id="figmaPromptConfirmIcon"><span data-icon="Check" data-icon-size="13"></span></span>
+                    <span id="figmaPromptConfirmLabel">Apply</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- 9. Figma AI Floating Prompt Bar (Figma First Draft & Canvas AI) -->
+            <div class="figma-ai-floating-bar" id="figmaAiFloatingBar">
+              <div class="figma-ai-bar-top">
+                <div class="figma-ai-spark-badge"><span data-icon="Sparkles"></span></div>
+                <input type="text" class="figma-ai-bar-input" id="figmaAiBarInput"
+                  placeholder="Prompt Figma AI to generate or modify designs... (e.g. 'Build a crypto landing page hero')"
+                  autocomplete="off" />
+                <div class="figma-ai-bar-actions">
+                  <span class="figma-ai-model-pill"><span data-icon="Bot"></span> Local</span>
+                  <button class="figma-btn-primary" id="btnFigmaAiSubmit" style="padding: 6px 14px; font-size: 11px;">
+                    <span><span data-icon="Zap"></span> Generate</span>
+                  </button>
+                  <button class="figma-prompt-close" id="btnFigmaAiClose" title="Close (Esc)"><span data-icon="X"></span></button>
+                </div>
+              </div>
+              <div class="figma-ai-bar-bottom">
+                <div class="figma-ai-presets-row">
+                  <span class="figma-preset-label">Ideas:</span>
+                  <button class="figma-ai-chip"
+                    data-ai-preset="Create modern SaaS pricing table with 3 tiered plans (Starter, Pro, Enterprise) and feature checkmarks"><span data-icon="CreditCard"></span>
+                    SaaS Pricing Table</button>
+                  <button class="figma-ai-chip"
+                    data-ai-preset="Create mobile fintech wallet screen with balance card, send/receive action buttons, and recent transactions list"><span data-icon="Tablet"></span>
+                    Mobile Wallet</button>
+                  <button class="figma-ai-chip"
+                    data-ai-preset="Create analytics KPI metrics dashboard with 4 stats cards, progress bars, and high-trust status pills"><span data-icon="ChartNoAxesColumn"></span>
+                    KPI Dashboard</button>
+                  <button class="figma-ai-chip"
+                    data-ai-preset="Create user sign-in and registration card with email input, password field, social login buttons, and primary action"><span data-icon="LockKeyhole"></span>
+                    Auth & Sign-In</button>
+                  <button class="figma-ai-chip"
+                    data-ai-preset="Create e-commerce product showcase card with badge, rating stars, price tag, and add-to-cart button"><span data-icon="ShoppingCart"></span>
+                    Product Card</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- 10. Figma Toast Notification Container -->
+            <div class="figma-toast-container" id="figmaToastContainer"></div>
+        </div>
+
+        <!-- 0. Responsive Authentication Screen (Desktop, Tablet, Mobile) -->
+        <section class="auth-screen" id="authScreen" aria-label="Sign in to DesignForge AI" hidden>
+          <div class="auth-backdrop"></div>
+          <div class="auth-container">
+            <!-- Desktop Left Showcase Pane -->
+            <div class="auth-hero-pane">
+              <div class="auth-hero-brand">
+                <img src="assets/logo-64.png" alt="DesignForge" class="auth-brand-logo" width="38" height="38">
+                <strong>DesignForge</strong>
+                <span>AI Platform</span>
+              </div>
+
+              <div class="auth-hero-content">
+                <div class="auth-hero-badge">
+                  <span data-icon="Sparkles" data-icon-size="14"></span>
+                  Next-Gen AI Canvas
+                </div>
+                <h1 class="auth-hero-title">
+                  Craft interfaces with <span>pure precision</span>.
+                </h1>
+                <p class="auth-hero-desc">
+                  Figma-grade vector tools, conditional prototyping logic, and instant production React compiler in a unified workspace.
+                </p>
+
+                <div class="auth-feature-list">
+                  <div class="auth-feature-item">
+                    <div class="auth-feature-icon">❖</div>
+                    <span>Boolean groups, shape builder & sub-pixel vector editing</span>
+                  </div>
+                  <div class="auth-feature-item">
+                    <div class="auth-feature-icon">⚡</div>
+                    <span>Advanced variables, interactive states & smart-animate flows</span>
+                  </div>
+                  <div class="auth-feature-item">
+                    <div class="auth-feature-icon">⚛</div>
+                    <span>Clean React JSX + Tailwind/CSS design token compilation</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="auth-hero-footer">
+                <span>© 2026 DesignForge AI</span>
+                <span>•</span>
+                <span>Enterprise Security</span>
+                <span>•</span>
+                <span>Local-First Persistence</span>
+              </div>
+            </div>
+
+            <!-- Right Form Pane (Desktop / Tablet / Mobile) -->
+            <div class="auth-form-pane">
+              <div class="auth-card">
+                <div class="auth-tablet-header" style="display: none;">
+                  <img src="assets/logo-64.png" alt="DesignForge" class="auth-brand-logo" width="34" height="34">
+                  <div>
+                    <strong style="font-size: 18px; color: #fff;">DesignForge AI</strong>
+                    <small style="display: block; color: var(--text-muted); font-size: 11px;">Professional AI Design Platform</small>
+                  </div>
+                </div>
+
+                <div class="auth-card-header">
+                  <h2 class="auth-card-title">Sign in to DesignForge</h2>
+                  <p class="auth-card-subtitle">Enter your credentials or choose a test account.</p>
+                </div>
+
+                <!-- Quick Test Accounts -->
+                <div class="auth-demo-accounts">
+                  <span class="auth-demo-label">Designated Test Accounts:</span>
+                  <div class="auth-demo-buttons">
+                    <button type="button" class="auth-demo-btn" id="btnFillDemoLead" data-email="designer@designforge.ai" data-password="DesignForge2026!">
+                      👤 Jordan Lee (Lead)
+                    </button>
+                    <button type="button" class="auth-demo-btn" id="btnFillDemoAlex" data-email="alex@designforge.ai" data-password="DesignForge2026!">
+                      👤 Alex Morgan (UX)
+                    </button>
+                  </div>
+                </div>
+
+                <div id="authStatusAlert" class="auth-status-alert" role="status" aria-live="polite" style="display: none; margin-bottom: 16px;"></div>
+
+                <form class="auth-form" id="authLoginForm" novalidate>
+                  <div class="auth-field-group">
+                    <label class="auth-field-label" for="authEmailInput">Email or Username</label>
+                    <div class="auth-input-wrap">
+                      <input
+                        class="auth-input"
+                        id="authEmailInput"
+                        name="username"
+                        type="email"
+                        autocomplete="username"
+                        placeholder="name@company.com or username"
+                        required
+                        aria-describedby="authEmailError"
+                      >
+                    </div>
+                    <div class="auth-error-msg" id="authEmailError" aria-live="polite"></div>
+                  </div>
+
+                  <div class="auth-field-group">
+                    <label class="auth-field-label" for="authPasswordInput">Password</label>
+                    <div class="auth-input-wrap">
+                      <input
+                        class="auth-input"
+                        id="authPasswordInput"
+                        name="password"
+                        type="password"
+                        autocomplete="current-password"
+                        placeholder="Enter your password"
+                        required
+                        aria-describedby="authPasswordError"
+                      >
+                      <button type="button" class="auth-password-toggle" id="btnToggleAuthPassword" aria-label="Show password" title="Toggle password visibility">
+                        <span id="passwordEyeIcon" data-icon="Eye" data-icon-size="16"></span>
+                      </button>
+                    </div>
+                    <div class="auth-error-msg" id="authPasswordError" aria-live="polite"></div>
+                  </div>
+
+                  <div class="auth-options-row">
+                    <label class="auth-checkbox-label">
+                      <input type="checkbox" id="authRememberMe" checked>
+                      <span>Remember me for 30 days</span>
+                    </label>
+                    <button type="button" class="auth-forgot-btn" id="btnOpenForgotPassword">Forgot password?</button>
+                  </div>
+
+                  <button type="submit" class="auth-submit-btn" id="btnSubmitAuthLogin">
+                    <span id="authSubmitText">Sign in</span>
+                  </button>
+                </form>
+
+                <div class="auth-divider">
+                  <span>Or continue with SSO</span>
+                </div>
+
+                <div class="auth-sso-grid">
+                  <button type="button" class="auth-sso-btn" id="btnSsoGoogle" title="Sign in with Google">
+                    <span data-icon="Chrome" data-icon-size="14"></span> Google
+                  </button>
+                  <button type="button" class="auth-sso-btn" id="btnSsoGithub" title="Sign in with GitHub">
+                    <span data-icon="GitBranch" data-icon-size="14"></span> GitHub
+                  </button>
+                  <button type="button" class="auth-sso-btn" id="btnSsoSaml" title="Sign in with Okta/SAML">
+                    <span data-icon="KeyRound" data-icon-size="14"></span> Okta SSO
+                  </button>
+                </div>
+
+                <div class="auth-card-footer">
+                  <span data-icon="ShieldCheck" data-icon-size="12"></span>
+                  <span>Encrypted workspace session · SOC2 Type II Certified</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Forgot Password Modal -->
+        <div class="auth-modal-backdrop" id="authForgotModal" style="display: none;">
+          <div class="auth-modal">
+            <h3>Reset your password</h3>
+            <p>Enter the email address associated with your DesignForge account, and we'll send you recovery instructions.</p>
+            <div id="authForgotStatus" class="auth-status-alert" role="status" aria-live="polite" style="display: none; margin-bottom: 14px;"></div>
+            <form id="authForgotForm">
+              <div class="auth-field-group">
+                <label class="auth-field-label" for="authForgotEmail">Email address</label>
+                <input class="auth-input" id="authForgotEmail" type="email" placeholder="name@company.com" required>
+                <div class="auth-error-msg" id="authForgotEmailError"></div>
+              </div>
+              <div style="display: flex; gap: 10px; margin-top: 18px; justify-content: flex-end;">
+                <button type="button" class="workspace-secondary-btn" id="btnCloseForgotModal">Back to sign in</button>
+                <button type="submit" class="workspace-primary-btn" id="btnSendForgotEmail">Send reset link</button>
+              </div>
+            </form>
+          </div>
+        </div>
+
+        <section class="workspace-screen projects-screen" id="workspaceDashboard" aria-label="Project dashboard" hidden>
+          <aside class="projects-rail">
+            <button class="workspace-wordmark" id="workspaceDashboardHome" type="button"><img src="assets/logo-64.png" alt="DesignForge" class="workspace-mark-logo" width="22" height="22"><strong>DesignForge</strong><span>AI</span></button>
+            <label class="workspace-search">
+              <span aria-hidden="true">⌕</span>
+              <input id="workspaceProjectSearch" type="search" placeholder="Search projects" aria-label="Search projects">
+            </label>
+            <nav class="projects-nav" aria-label="Project navigation">
+              <button class="active" type="button" data-project-filter="all">▦ <span>All projects</span><span id="workspaceProjectCount"></span></button>
+              <button type="button" data-project-filter="recent"><span data-icon="Clock3" data-icon-size="14"></span> <span>Recently opened</span></button>
+            </nav>
+            <div class="projects-rail-section">
+              <span>WORKSPACE</span>
+              <button type="button" id="workspaceRailSettings"><span data-icon="Settings"></span> <span>Settings</span></button>
+              <button type="button" id="workspaceRailOrganization"><span data-icon="Building2"></span> <span>Organization</span></button>
+              <button type="button" id="workspaceRailSignOut"><span data-icon="LogOut"></span> <span>Sign out</span></button>
+            </div>
+            <div class="projects-rail-spacer"></div>
+            <div class="workspace-profile-mini" id="workspaceProfileMini"></div>
+          </aside>
+          <div class="projects-main">
+            <!-- 1. All Projects View (Level 2: Projects List) -->
+            <div id="workspaceProjectsView">
+              <header class="workspace-header">
+                <div>
+                  <div class="workspace-breadcrumb">Workspace <span>/</span> Projects</div>
+                  <h1>Your projects</h1>
+                  <p>Pick up where you left off or start a new project.</p>
+                </div>
+                <div class="workspace-header-actions">
+                  <button class="workspace-secondary-btn" id="workspaceSettingsButton" type="button"><span data-icon="Settings"></span> Settings</button>
+                  <button class="workspace-avatar" id="workspaceProfileButton" type="button" aria-label="Open profile"></button>
+                  <button class="workspace-primary-btn" id="workspaceNewProject" type="button">＋ New project</button>
+                </div>
+              </header>
+              <div class="projects-toolbar">
+                <div>
+                  <h2 id="workspaceProjectHeading">Recent projects</h2>
+                  <span id="workspaceProjectSubheading">Your local projects</span>
+                </div>
+                <label class="workspace-sort">Sort by
+                  <select id="workspaceProjectSort">
+                    <option value="recent">Last edited</option>
+                    <option value="name">Name</option>
+                    <option value="created">Date created</option>
+                  </select>
+                </label>
+              </div>
+              <div class="workspace-project-grid" id="workspaceProjectGrid"></div>
+              <div class="workspace-empty-state" id="workspaceEmptyState" hidden>
+                <div class="workspace-empty-icon">▦</div>
+                <h2>No projects found</h2>
+                <p>Create a project or try a different search.</p>
+                <button class="workspace-primary-btn" id="workspaceEmptyCreate" type="button">Create a project</button>
+              </div>
+            </div>
+
+            <!-- 2. Project Detail View (Level 3: Design Files inside selected Project) -->
+            <div id="workspaceProjectDetailView" hidden>
+              <header class="workspace-header">
+                <div>
+                  <div class="workspace-breadcrumb">
+                    <button type="button" class="breadcrumb-link-btn" id="breadcrumbBackToProjects">Projects</button>
+                    <span>/</span>
+                    <strong id="projectDetailBreadcrumbTitle">Project Name</strong>
+                  </div>
+                  <h1 id="projectDetailTitle">Project Name</h1>
+                  <p id="projectDetailDescription">Project description</p>
+                </div>
+                <div class="workspace-header-actions">
+                  <button class="workspace-secondary-btn" id="btnOpenProjectSettings" type="button"><span data-icon="Settings"></span> Project settings</button>
+                  <button class="workspace-primary-btn" id="btnProjectNewFile" type="button">＋ New design file</button>
+                </div>
+              </header>
+              <div class="projects-toolbar">
+                <div>
+                  <h2>Design files</h2>
+                  <span id="workspaceProjectFilesCount">0 design files</span>
+                </div>
+                <div style="display: flex; align-items: center; gap: 12px;">
+                  <label class="workspace-search-inline">
+                    <span aria-hidden="true">⌕</span>
+                    <input id="workspaceFileSearch" type="search" placeholder="Search files in project" aria-label="Search files">
+                  </label>
+                  <label class="workspace-sort">Sort by
+                    <select id="workspaceFileSort">
+                      <option value="recent">Last edited</option>
+                      <option value="name">Name</option>
+                      <option value="created">Date created</option>
+                    </select>
+                  </label>
+                </div>
+              </div>
+              <div class="workspace-project-grid" id="workspaceFileGrid"></div>
+              <div class="workspace-empty-state" id="workspaceFileEmptyState" hidden>
+                <div class="workspace-empty-icon">▣</div>
+                <h2>No design files yet</h2>
+                <p>Create a design file in this project to start designing.</p>
+                <button class="workspace-primary-btn" id="btnProjectEmptyCreateFile" type="button">Create design file</button>
+              </div>
+            </div>
+
+            <!-- 3. Project Settings View (Level 4: General and Members & Access) -->
+            <div id="workspaceProjectSettingsView" hidden>
+              <header class="workspace-header">
+                <div>
+                  <div class="workspace-breadcrumb">
+                    <button type="button" class="breadcrumb-link-btn" id="breadcrumbSettingsToProjects">Projects</button>
+                    <span>/</span>
+                    <button type="button" class="breadcrumb-link-btn" id="breadcrumbSettingsToProjectName">Project Name</button>
+                    <span>/</span>
+                    <strong>Settings</strong>
+                  </div>
+                  <h1 id="projectSettingsHeaderTitle">Project settings</h1>
+                  <p>Manage project details and members with access to this project.</p>
+                </div>
+                <div class="workspace-header-actions">
+                  <button class="workspace-secondary-btn" id="btnBackToProjectFromSettings" type="button">← Back to project</button>
+                </div>
+              </header>
+
+              <div class="project-settings-nav">
+                <button type="button" class="project-settings-tab active" data-proj-settings-tab="general">General</button>
+                <button type="button" class="project-settings-tab" data-proj-settings-tab="members">Members & access</button>
+              </div>
+
+              <div id="projectSettingsTabGeneral">
+                <section class="settings-card" style="margin-top: 20px;">
+                  <h2>General settings</h2>
+                  <p>Update the name and description of this project.</p>
+                  <form id="formProjectGeneralSettings" style="display: grid; gap: 14px; max-width: 540px; margin-top: 14px;">
+                    <label style="display: grid; gap: 6px; font-size: 12px; color: #c8cbd2;">
+                      Project name
+                      <input id="inputProjectSettingsName" type="text" maxlength="100" required style="padding: 9px 12px; background: var(--surface-input); border: 1px solid #3c3f46; border-radius: 7px; color: #fff;">
+                    </label>
+                    <label style="display: grid; gap: 6px; font-size: 12px; color: #c8cbd2;">
+                      Description (optional)
+                      <textarea id="inputProjectSettingsDesc" rows="3" maxlength="300" placeholder="What is this project about?" style="padding: 9px 12px; background: var(--surface-input); border: 1px solid #3c3f46; border-radius: 7px; color: #fff; resize: vertical;"></textarea>
+                    </label>
+                    <div style="display: flex; align-items: center; gap: 10px;">
+                      <button type="submit" class="workspace-primary-btn" id="btnSaveProjectGeneral">Save changes</button>
+                      <span id="projectGeneralStatusMsg" class="project-member-status"></span>
+                    </div>
+                  </form>
+                </section>
+
+                <section class="settings-card" style="margin-top: 24px; border-color: rgba(239, 68, 68, 0.3);">
+                  <h2 style="color: var(--danger-text);">Danger zone</h2>
+                  <p>Permanently remove this project. A project containing design files cannot be deleted until its files are moved or removed.</p>
+                  <div style="margin-top: 14px;">
+                    <button type="button" class="workspace-secondary-btn" id="btnDeleteProject" style="color: var(--danger-text); border-color: #7f1d1d;">Delete this project</button>
+                  </div>
+                </section>
+              </div>
+
+              <div id="projectSettingsTabMembers" hidden>
+                <section class="settings-card" style="margin-top: 20px;">
+                  <h2>Members & access</h2>
+                  <p>People with access to this project and its design files. Global organization membership remains separate and unaffected.</p>
+
+                  <div class="project-add-member-bar" style="margin: 18px 0;">
+                    <select id="selectAddProjectMember" style="padding: 8px 12px; background: var(--surface-input); border: 1px solid #3c3f46; border-radius: 7px; color: #fff; font-size: 12px; min-width: 220px;">
+                      <option value="">Select an eligible member...</option>
+                      <option value="user_jordan" data-name="Jordan Lee" data-email="jordan@example.com">Jordan Lee (UX Lead)</option>
+                      <option value="user_alex" data-name="Alex Morgan" data-email="alex@example.com">Alex Morgan (Senior UX Designer)</option>
+                      <option value="user_sam" data-name="Sam Kim" data-email="sam@example.com">Sam Kim (Product UX Designer)</option>
+                      <option value="user_riley" data-name="Riley Patel" data-email="riley@example.com">Riley Patel (UX Designer)</option>
+                    </select>
+                    <select id="selectAddProjectRole" style="padding: 8px 12px; background: var(--surface-input); border: 1px solid #3c3f46; border-radius: 7px; color: #fff; font-size: 12px;">
+                      <option value="Designer">Designer</option>
+                      <option value="Project Lead">Project Lead</option>
+                      <option value="Viewer">Viewer</option>
+                    </select>
+                    <button type="button" class="workspace-primary-btn" id="btnAddProjectMember">Add to project</button>
+                    <span id="projectMemberStatusMsg" class="project-member-status"></span>
+                  </div>
+
+                  <div class="project-members-table-wrap">
+                    <table class="project-members-table">
+                      <thead>
+                        <tr>
+                          <th>Member</th>
+                          <th>Project Role</th>
+                          <th>Added</th>
+                          <th style="text-align: right;">Action</th>
+                        </tr>
+                      </thead>
+                      <tbody id="projectMembersTableBody"></tbody>
+                    </table>
+                  </div>
+                </section>
+              </div>
+            </div>
+
+            <!-- 4. Recently Opened View (Level 1 destination) -->
+            <div id="workspaceRecentFilesView" hidden>
+              <header class="workspace-header">
+                <div>
+                  <div class="workspace-breadcrumb">Workspace <span>/</span> Recently opened</div>
+                  <h1>Recently opened</h1>
+                  <p>Design files you worked on recently across all projects.</p>
+                </div>
+              </header>
+              <div class="workspace-project-grid" id="workspaceRecentFilesGrid" style="margin-top: 24px;"></div>
+              <div class="workspace-empty-state" id="workspaceRecentEmptyState" hidden>
+                <div class="workspace-empty-icon">🕒</div>
+                <h2>No recently opened files</h2>
+                <p>Open a design file from any project to see it listed here.</p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="workspace-screen settings-screen" id="workspaceSettings" aria-label="Profile and settings" hidden>
+          <header class="settings-topbar">
+            <button class="workspace-wordmark" id="settingsDashboardHome" type="button"><img src="assets/logo-64.png" alt="DesignForge" class="workspace-mark-logo" width="22" height="22"><strong>DesignForge</strong><span>AI</span></button>
+            <div class="settings-topbar-right">
+              <span class="settings-local-badge">● Saved in this browser</span>
+              <button class="workspace-avatar" id="settingsProfileButton" type="button" aria-label="Open profile"></button>
+              <button class="workspace-secondary-btn" id="settingsBackToProjects" type="button">← Projects</button>
+            </div>
+          </header>
+          <div class="settings-layout">
+            <aside class="settings-nav">
+              <div class="settings-nav-heading">PERSONAL SETTINGS</div>
+              <button type="button" data-settings-tab="account" class="active"><span data-icon="UserRound" data-icon-size="14"></span> Account</button>
+              <button type="button" data-settings-tab="organization"><span><span data-icon="Building2"></span></span> Organization</button>
+              <button type="button" data-settings-tab="notifications"><span><span data-icon="Bell"></span></span> Notifications</button>
+              <button type="button" data-settings-tab="security"><span>⬡</span> Security & AI</button>
+            </aside>
+            <main class="settings-content-area">
+              <div class="settings-page-heading">
+                <div class="workspace-breadcrumb">Settings <span>/</span> <span id="settingsBreadcrumb">Account</span></div>
+                <h1 id="settingsPageTitle">Account</h1>
+                <p id="settingsPageDescription">Manage your local profile and personal preferences.</p>
+              </div>
+              <div id="settingsStatus" class="settings-status" role="status" aria-live="polite"></div>
+              <div id="settingsContent"></div>
+            </main>
+          </div>
+        </section>
+
+        <div class="workspace-modal-backdrop" id="workspaceNewProjectModal" hidden>
+          <form class="workspace-modal" id="workspaceNewProjectForm">
+            <button class="workspace-modal-close" id="workspaceNewProjectClose" type="button" aria-label="Close"><span data-icon="X"></span></button>
+            <img src="assets/logo-128.png" alt="DesignForge" class="workspace-empty-icon" style="width: 48px; height: 48px; border-radius: 10px; object-fit: contain; margin: 0 auto 13px; display: block; border: none; background: transparent;">
+            <h2>Create a new project</h2>
+            <p>Your new project organizes related design files together.</p>
+            <label for="workspaceNewProjectName">Project name</label>
+            <input id="workspaceNewProjectName" maxlength="100" required placeholder="e.g. Mobile app concept">
+            <label for="workspaceNewProjectDesc" style="margin-top: 10px;">Description (optional)</label>
+            <textarea id="workspaceNewProjectDesc" rows="2" maxlength="300" placeholder="Brief project summary" style="padding: 9px 12px; background: var(--surface-input); border: 1px solid #3c3f46; border-radius: 7px; color: #fff; width: 100%; box-sizing: border-box; resize: vertical;"></textarea>
+            <div class="workspace-modal-actions">
+              <button class="workspace-secondary-btn" id="workspaceNewProjectCancel" type="button">Cancel</button>
+              <button class="workspace-primary-btn" type="submit">Create project</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="workspace-modal-backdrop" id="workspaceNewFileModal" hidden>
+          <form class="workspace-modal" id="workspaceNewFileForm">
+            <button class="workspace-modal-close" id="workspaceNewFileClose" type="button" aria-label="Close"><span data-icon="X"></span></button>
+            <div class="workspace-empty-icon" style="font-size: 20px;">▣</div>
+            <h2>New design file</h2>
+            <p>Create a design file inside <strong id="newFileProjectNameLabel">this project</strong>.</p>
+            <label for="workspaceNewFileName">File name</label>
+            <input id="workspaceNewFileName" maxlength="100" required placeholder="e.g. Overview Dashboard">
+            <div class="workspace-modal-actions">
+              <button class="workspace-secondary-btn" id="workspaceNewFileCancel" type="button">Cancel</button>
+              <button class="workspace-primary-btn" type="submit">Create file</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="workspace-modal-backdrop" id="workspaceFileSwitcherModal" hidden>
+          <div class="file-switcher-dialog" id="workspaceFileSwitcherDialog">
+            <div style="display: flex; align-items: center; justify-content: space-between;">
+              <h3 style="margin: 0; font-size: 14px; font-weight: 600; color: #fff;">Switch design file</h3>
+              <button class="workspace-modal-close" id="workspaceFileSwitcherClose" type="button" aria-label="Close" style="position: static;"><span data-icon="X"></span></button>
+            </div>
+            <div class="file-switcher-search">
+              <span aria-hidden="true">⌕</span>
+              <input id="quickFileSwitcherInput" type="search" placeholder="Type to filter files across projects..." aria-label="Search files">
+            </div>
+            <div class="file-switcher-list" id="quickFileSwitcherList"></div>
+          </div>
+        </div>
+
+        <!-- Unsaved Changes Modal (Part 2: §5) -->
+        <div class="workspace-modal-backdrop" id="modalUnsavedChanges" style="display: none;">
+          <div class="workspace-modal" style="max-width: 420px; text-align: left;">
+            <h3 style="margin: 0 0 8px; font-size: 16px; color: #ffffff;">Save changes before closing?</h3>
+            <p style="margin: 0 0 16px; font-size: 13px; color: var(--text-dim);" id="unsavedChangesDocName">
+              This document has unsaved edits. Closing without saving will discard changes.
+            </p>
+            <div class="workspace-modal-actions">
+              <button class="workspace-secondary-btn" id="btnUnsavedCancel" type="button">Cancel</button>
+              <button class="workspace-secondary-btn" id="btnUnsavedDontSave" type="button" style="color: var(--danger-text);">Don't Save</button>
+              <button class="workspace-primary-btn" id="btnUnsavedSave" type="button">Save</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Global Context Menu (Right-click) -->
+        <div class="context-menu" id="canvasContextMenu" style="display: none;">
+          <div class="context-menu-item" id="ctxCut">Cut <span>⌘X</span></div>
+          <div class="context-menu-item" id="ctxCopy">Copy <span>⌘C</span></div>
+          <div class="context-menu-item" id="ctxPaste">Paste <span>⌘V</span></div>
+          <div class="context-menu-item" id="ctxPasteHere">Paste Here</div>
+          <div class="context-menu-item" id="ctxDuplicate">Duplicate <span>⌘D</span></div>
+          <div class="context-menu-item" id="ctxDelete">Delete <span>⌫</span></div>
+          <div class="context-menu-divider" id="ctxDivider1"></div>
+          <div class="context-menu-item" id="ctxRename">Rename <span>⌘R</span></div>
+          <div class="context-menu-item" id="ctxLock">Lock / Unlock <span>⌘⇧L</span></div>
+          <div class="context-menu-item" id="ctxHide">Hide / Show <span>⌘⇧H</span></div>
+          <div class="context-menu-divider" id="ctxDivider2"></div>
+          <div class="context-menu-item" id="ctxGroup">Group Selection <span>⌘G</span></div>
+          <div class="context-menu-item" id="ctxUngroup">Ungroup <span>⌘⇧G</span></div>
+          <div class="context-menu-divider" id="ctxDivider3"></div>
+          <div class="context-menu-item" id="ctxAddAutoLayout">Add Auto Layout <span>⇧A</span></div>
+          <div class="context-menu-item" id="ctxCreateComponent">Create Component <span>⌥⌘K</span></div>
+          <div class="context-menu-divider" id="ctxDivider4"></div>
+          <div class="context-menu-item" id="ctxBringToFront">Bring to Front <span>⌘]</span></div>
+          <div class="context-menu-item" id="ctxSendToBack">Send to Back <span>⌘[</span></div>
+          <div class="context-menu-divider" id="ctxBooleanDivider"></div>
+          <div class="context-menu-item" id="ctxBooleanUnion">Boolean Union <span>⌥⌘U</span></div>
+          <div class="context-menu-item" id="ctxBooleanSubtract">Boolean Subtract <span>⌥⌘S</span></div>
+          <div class="context-menu-item" id="ctxBooleanIntersect">Boolean Intersect <span>⌥⌘I</span></div>
+          <div class="context-menu-item" id="ctxBooleanExclude">Boolean Exclude <span>⌥⌘X</span></div>
+          <div class="context-menu-item" id="ctxFlatten">Flatten Selection <span>⌘E</span></div>
+          <div class="context-menu-divider" id="ctxDivider5"></div>
+          <div class="context-menu-item" id="ctxSelectAll">Select All <span>⌘A</span></div>
+          <div class="context-menu-item" id="ctxZoomFit">Zoom to Fit <span>⌘⇧0</span></div>
+          <div class="context-menu-divider" id="ctxDivider6"></div>
+          <div class="context-menu-item" id="ctxExportPng">Export PNG</div>
+          <div class="context-menu-item" id="ctxExportSvg">Export SVG</div>
+        </div>
+
+        <script type="module" src="src/app.js"></script>
+</body>
+
+</html>

@@ -11,13 +11,12 @@ import {
   AITokenWizard,
   ResponsiveTokenEngine,
   ComponentVariableExtractor,
-  ReactDesignSystemImporter,
-  addRneuiComponentToRegistry,
-  addMuiComponentToRegistry,
-  MUI_COMPONENT_CATALOG,
-  MUI_DESIGN_TOKENS,
-  createMuiNode,
-  insertMuiComponentToCanvas,
+  DesignSourceImporter,
+  setCodeConnect,
+  getCodeConnect,
+  codeConnectSnippet,
+  exportCodeConnectTemplates,
+  removeCodeConnect,
   createDesignSystem,
   TOKEN_CATEGORIES,
   VARIABLE_TYPES,
@@ -169,8 +168,8 @@ console.log('   ✓ Component variable extraction reused matching tokens and bou
   applyRes.boundCount);
 
 // 6. React Design System Importer (Section 13)
-console.log('6. Testing React Design System & DTCG Importer (Section 13)...');
-const reactImporter = new ReactDesignSystemImporter(registry);
+console.log('6. Testing design-source importer: DTCG tokens (Section 13)...');
+const reactImporter = new DesignSourceImporter(registry);
 
 const sampleDtcgTokens = {
   color: {
@@ -238,53 +237,38 @@ assert.ok(autosaveCount > 0, 'Starter creation must persist through the StorageE
 const starterTokenCount = starterRegistry.getAllTokens().length;
 starterRegistry.initializeWithStarter('material', 'Material Starter');
 assert.strictEqual(starterRegistry.getAllTokens().length, starterTokenCount, 'Repeated starter initialization must not duplicate seed tokens');
-const catalogRegistry = new DesignSystemRegistry(createInitialDocument('RNEUI Catalog Test'));
-const addedRneuiButton = addRneuiComponentToRegistry(catalogRegistry, 'button');
-assert.strictEqual(addedRneuiButton.added, true);
-assert.strictEqual(addedRneuiButton.component.sourceMetadata.package, '@rneui/themed');
-assert.strictEqual(addedRneuiButton.component.sourceMetadata.platform, 'react-native');
-assert.strictEqual(addRneuiComponentToRegistry(catalogRegistry, 'button').added, false, 'Catalog additions must be idempotent');
-assert.throws(() => addRneuiComponentToRegistry(catalogRegistry, 'not-a-component'), /Unknown RNEUI catalog component/);
-
-// Material UI (@mui/material v10) Catalog Verification
-assert.ok(MUI_COMPONENT_CATALOG.length >= 25, 'MUI catalog must contain at least 25 components');
-const muiButton = addMuiComponentToRegistry(catalogRegistry, 'button');
-assert.strictEqual(muiButton.added, true);
-assert.strictEqual(muiButton.component.sourceMetadata.package, '@mui/material');
-assert.strictEqual(muiButton.component.sourceMetadata.packageVersion, '10.0.0-alpha.0');
-assert.strictEqual(muiButton.component.sourceMetadata.platform, 'react-web');
-assert.strictEqual(addMuiComponentToRegistry(catalogRegistry, 'button').added, false, 'MUI additions must be idempotent');
-assert.throws(() => addMuiComponentToRegistry(catalogRegistry, 'non-existent'), /Unknown MUI catalog component/);
-
-// MUI Node creation verification
-const { rootNode: btnNode, childNodes: btnChildren } = createMuiNode('button', { x: 50, y: 50 });
-assert.strictEqual(btnNode.name, 'MUI / Button (Contained)');
-assert.strictEqual(btnNode.style.cornerRadius, 4);
-assert.strictEqual(btnNode.style.fills[0].color, '#1976d2');
-assert.strictEqual(btnChildren.length, 1);
-assert.strictEqual(btnChildren[0].text.content, 'BUTTON');
-
-const { rootNode: cardNode, childNodes: cardChildren } = createMuiNode('card', { x: 100, y: 100 });
-assert.strictEqual(cardNode.name, 'MUI / Card');
-assert.ok(cardChildren.length >= 6);
-
-// MUI Canvas Insertion verification
-const mockApp = {
-  engine: new CommandEngine(createInitialDocument('MUI Canvas Test')),
-  dsRegistry: catalogRegistry,
-  getCanvasCenter: () => ({ x: 150, y: 150 }),
-  selectionManager: { setSelection: () => {} },
-  storage: { scheduleAutosave: () => {} },
-  render: () => {},
-  renderLayersTree: () => {},
-  showToast: () => {}
-};
-const insertedNode = insertMuiComponentToCanvas(mockApp, 'alert');
-assert.ok(insertedNode.id);
-assert.strictEqual(insertedNode.name, 'MUI / Alert (Success)');
-const pageNodes = mockApp.engine.getActivePage().nodes;
-assert.ok(pageNodes[insertedNode.id]);
-console.log('   ✓ Material UI (@mui/material v10) catalog, node generators, and canvas insertion verified.');
+// Code Connect: design component ⇄ production code component
+const ccDoc = createInitialDocument('Code Connect Test');
+const ccEngine = new CommandEngine(ccDoc);
+const ccPage = ccEngine.getActivePage();
+const ccMain = createNode('frame', { name: 'Variant=Primary, Size=Large', transform: { x: 0, y: 0, width: 120, height: 40 } });
+ccMain.isMainComponent = true;
+ccMain.componentId = 'comp_button';
+ccMain.variantName = 'Variant=Primary, Size=Large';
+const ccLabel = createNode('text', { name: 'Label', text: { content: 'Save changes' }, parentId: ccMain.id });
+ccMain.childIds = [ccLabel.id];
+ccPage.nodes[ccMain.id] = ccMain;
+ccPage.nodes[ccLabel.id] = ccLabel;
+ccPage.rootIds.push(ccMain.id);
+ccDoc.components = [{ id: 'comp_button', name: 'Button', mainNodeId: ccMain.id }];
+setCodeConnect(ccDoc, 'comp_button', {
+  framework: 'react', component: 'Button', importPath: '@acme/ui', source: 'src/Button.tsx',
+  props: { variant: { kind: 'enum', from: 'Variant', map: { Primary: 'primary' } }, size: { kind: 'enum', from: 'Size', map: { Large: 'lg' } }, children: { kind: 'text', from: 'Label' } }
+});
+assert.strictEqual(getCodeConnect(ccDoc, 'comp_button').component, 'Button');
+const ccSnippet = codeConnectSnippet(ccDoc, ccPage, ccMain);
+assert.strictEqual(ccSnippet.code, '<Button variant="primary" size="lg">Save changes</Button>');
+assert.deepStrictEqual(ccSnippet.imports, ['import { Button } from "@acme/ui";']);
+const ccFiles = exportCodeConnectTemplates(ccDoc);
+assert.strictEqual(ccFiles.length, 1);
+assert.match(ccFiles[0].path, /src\/Button\.figma\.tsx$/);
+assert.match(ccFiles[0].content, /figma\.enum\("Variant", \{"Primary":"primary"\}\)/);
+assert.match(ccFiles[0].content, /figma\.textContent\("Label"\)/);
+assert.throws(() => setCodeConnect(ccDoc, 'comp_button', { component: 'not valid!' }), /code identifier/);
+assert.throws(() => setCodeConnect(ccDoc, 'comp_button', { framework: 'cobol', component: 'X' }), /Unsupported framework/);
+assert.ok(removeCodeConnect(ccDoc, 'comp_button'));
+assert.strictEqual(getCodeConnect(ccDoc, 'comp_button'), null);
+console.log('   ✓ Code Connect links resolve variant/text props to production snippets and CLI templates.');
 console.log('   ✓ DTCG token schema parsed and transactionally registered into Design System Registry.');
 
 // 7. Versioning & Releases (Section 17)

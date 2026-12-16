@@ -6,6 +6,8 @@
 
 import { createNode, generateId } from '../engine/document.js';
 import { OPERATIONS } from './types.js';
+import { calculateNonOverlappingRootPosition } from '../engine/layout.js';
+import { buildDesignSystemContext, conformNodesToDesignSystem } from './design_system_context.js';
 
 export class DFIRCanvasBridge {
   constructor(document, commandEngine) {
@@ -27,6 +29,11 @@ export class DFIRCanvasBridge {
     const page = this.engine.getActivePage();
     const createdNodes = [];
     const idMap = new Map(); // DFIR id -> Native Canonical id
+
+    // Auto-calculate non-overlapping root position if canvas already has designs
+    if (!options.position && page && Array.isArray(page.rootIds) && page.rootIds.length > 0) {
+      options.position = calculateNonOverlappingRootPosition(page, dfir.root?.transform?.width || 1440, 80);
+    }
 
     // 1. Synchronize Design Tokens if present
     if (dfir.tokens && dfir.tokens.colors) {
@@ -82,13 +89,21 @@ export class DFIRCanvasBridge {
       }
     });
 
+    // Apply the project design system to the generated tree (bound tokens +
+    // snapping near-miss literals to project tokens), as for every provider.
+    const designSystemReport = conformNodesToDesignSystem(
+      createdNodes,
+      buildDesignSystemContext({ registry: this.registry || null, doc: this.engine.doc || this.doc })
+    );
+
     this.engine.execute(createBatchCommand(createdNodes));
 
     return {
       success: true,
       rootNodeId: rootCanonicalNode.id,
       nodeCount: createdNodes.length,
-      createdNodeIds: createdNodes.map(n => n.id)
+      createdNodeIds: createdNodes.map(n => n.id),
+      designSystem: designSystemReport
     };
   }
 
@@ -145,7 +160,11 @@ export class DFIRCanvasBridge {
         cornerRadius: dfirNode.style?.cornerRadius || 0,
         shadows: dfirNode.style?.shadows ? JSON.parse(JSON.stringify(dfirNode.style.shadows)) : []
       },
-      semanticTag: dfirNode.accessibility?.semanticTag || null
+      semanticTag: dfirNode.accessibility?.semanticTag || null,
+      tokenBindings: dfirNode.tokenBindings || dfirNode.variableBindings || {},
+      componentId: dfirNode.componentId || null,
+      variantId: dfirNode.variantId || null,
+      interactions: dfirNode.interactions || []
     };
 
     if (dfirNode.text) {

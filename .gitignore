@@ -1,3 +1,17 @@
 node_modules
 dist
-dist
+LLM/.venv
+.venv
+__pycache__
+*.pyc
+.DS_Store
+*.log
+
+# Local secrets: AI provider keys and endpoints (never commit; see .env.example)
+.env
+.env.local
+.env.*
+!.env.example
+
+# Live-collaboration server data: shared files, owner-key hashes, share links
+.collab-data/

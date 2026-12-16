@@ -17,6 +17,7 @@
  */
 
 import assert from 'node:assert';
+import { useMockProvider } from './helpers/mock_provider.js';
 import { createInitialDocument, createNode } from '../src/engine/document.js';
 import { CommandEngine } from '../src/engine/commands.js';
 import { DesignForgeAIService } from '../src/ai/service.js';
@@ -30,7 +31,7 @@ console.log('⚡ Starting DesignForge AI 12 Launch Acceptance Tests Suite...\n')
 // Set up base document and engines
 const doc = createInitialDocument('Fintech Treasury Launch Test');
 const engine = new CommandEngine(doc);
-const aiService = new DesignForgeAIService(doc, engine);
+const aiService = useMockProvider(new DesignForgeAIService(doc, engine));
 
 // -------------------------------------------------------------
 // Test 1: Wireframe with existing design system token/component reuse

@@ -40,7 +40,9 @@ export class DesignForgeReactCompiler {
     }
 
     const fileTree = {};
-    const page = this.doc.pages[0];
+    // All of the document's pages are compiled, not just the first — a
+    // multi-page document used to silently lose every page after the first.
+    const pages = this.doc.pages;
 
     // 2. Compile Design Tokens
     const tokenCompiler = new TokenCompiler(this.doc.tokens);
@@ -67,13 +69,23 @@ export class DesignForgeReactCompiler {
     });
 
     const components = [];
-    for (const rootId of page.rootIds) {
-      const rootNode = page.nodes[rootId];
-      if (rootNode) {
-        const comp = jsxGenerator.generateComponent(rootNode, page);
-        components.push(comp);
-        const ext = this.options.typescript ? 'tsx' : 'jsx';
-        fileTree[`src/components/${comp.name}.${ext}`] = comp.code;
+    const usedNames = new Set();
+    for (const page of pages) {
+      for (const rootId of page.rootIds) {
+        const rootNode = page.nodes[rootId];
+        // Specs are documentation beside frames, not UI: they are not compiled.
+        if (rootNode && rootNode.type !== 'spec') {
+          const comp = jsxGenerator.generateComponent(rootNode, page);
+          if (usedNames.has(comp.name)) {
+            // Two root frames across pages shared a name — disambiguate so
+            // neither component file silently overwrites the other.
+            comp.name = `${comp.name}_${rootNode.id.replace(/[^a-zA-Z0-9]/g, '')}`;
+          }
+          usedNames.add(comp.name);
+          components.push(comp);
+          const ext = this.options.typescript ? 'tsx' : 'jsx';
+          fileTree[`src/components/${comp.name}.${ext}`] = comp.code;
+        }
       }
     }
 
@@ -92,7 +104,7 @@ export class DesignForgeReactCompiler {
     fileTree[`src/App.${this.options.typescript ? 'tsx' : 'jsx'}`] = packager.generateApp(components);
 
     // 7. Generate Dev Mode Traceability Map
-    fileTree['src/generated/design-map.json'] = packager.generateDesignMap(components, page);
+    fileTree['src/generated/design-map.json'] = packager.generateDesignMap(components, pages);
 
     // 8. Run Diagnostics Audit
     const diagnosticsCompiler = new CompilerDiagnostics(this.doc, { components, fileTree });
@@ -142,7 +154,7 @@ export class DesignForgeReactCompiler {
 
     const renderNodeHtml = (nodeId) => {
       const node = page.nodes[nodeId];
-      if (!node || !node.visible) return '';
+      if (!node || !node.visible || node.type === 'spec') return '';
 
       const styleObj = layoutTransformer.transformNodeToStyles(node);
       const styleStr = Object.entries(styleObj)

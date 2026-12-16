@@ -1,0 +1,585 @@
+/* ==========================================================================
+   Figma UI3-style shell (body.ui3). Loaded last; scoped to body.ui3 so the
+   classic layout is untouched.
+   ========================================================================== */
+
+body.ui3 {
+  --ui3-gap: 8px;
+  --ui3-radius: 12px;
+  --ui3-canvas-bg: var(--surface-canvas-chrome);
+  --ui3-panel-shadow: 0 1px 3px rgba(0, 0, 0, 0.35), 0 8px 24px rgba(0, 0, 0, 0.25);
+}
+body.ui3.theme-axiom-light,
+body.ui3.theme-light {
+  --ui3-canvas-bg: #e8eaee;
+  --ui3-panel-shadow: 0 1px 3px rgba(15, 23, 42, 0.12), 0 8px 24px rgba(15, 23, 42, 0.08);
+}
+body.ui3.theme-high-contrast { --ui3-panel-shadow: none; }
+
+/* --- No top bar, no status bar: the canvas gets the height ---------------- */
+body.ui3 .global-command-bar,
+body.ui3 .axiom-status-bar,
+body.ui3 .app-menu-bar { display: none !important; }
+body.ui3 .app-container { background: var(--ui3-canvas-bg); }
+
+/* --- Floating, rounded panels --------------------------------------------- */
+body.ui3 .axiom-workspace-body {
+  padding: var(--ui3-gap);
+  gap: var(--ui3-gap);
+  background: var(--ui3-canvas-bg);
+}
+body.ui3 .left-sidebar,
+body.ui3 .right-inspector {
+  border-radius: var(--ui3-radius);
+  border: 1px solid var(--border-subtle);
+  box-shadow: var(--ui3-panel-shadow);
+  background: var(--surface-raised);
+  overflow: hidden;
+}
+body.ui3 .left-sidebar { width: 248px; flex: 0 0 248px; }
+body.ui3 .canvas-wrapper {
+  border-radius: var(--ui3-radius);
+  overflow: hidden;
+}
+body.ui3.theme-high-contrast .left-sidebar,
+body.ui3.theme-high-contrast .right-inspector { border: 2px solid #ffffff; }
+
+body.ui3 .editor-tab-bar {
+  margin: var(--ui3-gap) var(--ui3-gap) 0;
+  border-radius: 10px;
+  border: 1px solid var(--border-subtle);
+}
+
+/* --- Shared rows ----------------------------------------------------------- */
+body.ui3 .ui3-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+body.ui3 .ui3-spacer { flex: 1; }
+body.ui3 .ui3-icon-btn {
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+}
+body.ui3 .ui3-icon-btn:hover { background: var(--surface-hover); color: var(--text-primary); }
+
+/* --- Left panel header ---------------------------------------------------- */
+body.ui3 .ui3-left-head {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 10px 10px;
+  border-bottom: 1px solid var(--border-subtle);
+  flex: 0 0 auto;
+}
+body.ui3 .ui3-main-menu-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 30px;
+  padding: 0 4px 0 6px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  cursor: pointer;
+  color: var(--text-secondary);
+  flex: 0 0 auto;
+}
+body.ui3 .ui3-main-menu-btn:hover,
+body.ui3 .ui3-main-menu-btn[aria-expanded="true"] { background: var(--surface-hover); }
+body.ui3 .ui3-main-menu-btn img { border-radius: 5px; display: block; }
+body.ui3 .ui3-caret { font-size: 9px; }
+
+body.ui3 .ui3-file-slot {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: 1;
+  min-width: 0;
+}
+body.ui3 #projectTitleInput {
+  flex: 1;
+  min-width: 0;
+  width: auto;
+  max-width: none;
+  font-size: 13px;
+  font-weight: 600;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  padding: 4px 6px;
+  color: var(--text-primary);
+}
+body.ui3 #projectTitleInput:hover { border-color: var(--border-subtle); }
+body.ui3 #projectTitleInput:focus { border-color: var(--brand-accent); outline: none; }
+/* Save state becomes a small dot next to the file name. */
+body.ui3 #saveBadge { padding: 0; background: transparent; border: 0; flex: 0 0 auto; }
+body.ui3 #saveBadge #saveStatusText {
+  position: absolute;
+  width: 1px; height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+
+body.ui3 #ui3ModeSlot .mode-switcher,
+body.ui3 #topBarModeSwitcher {
+  width: 100%;
+  display: flex;
+  border-radius: 8px;
+}
+body.ui3 #topBarModeSwitcher .mode-tab { flex: 1; padding: 5px 6px; font-size: 12px; border-radius: 6px; }
+
+body.ui3 #ui3SearchSlot #btnOpenCommandPalette {
+  width: 100%;
+  height: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-input);
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+body.ui3 #ui3SearchSlot .cmd-k-text { order: 0; flex: 1; text-align: left; }
+body.ui3 #ui3SearchSlot .cmd-k-badge { order: 1; font-size: 11px; opacity: 0.8; }
+
+/* Layers / Assets / Pages: text tabs, like UI3's "File · Assets". */
+body.ui3 .sidebar-tabs {
+  border-bottom: 0;
+  padding: 6px 8px 2px;
+  gap: 2px;
+  background: transparent;
+}
+body.ui3 .sidebar-tabs .nav-tab-btn {
+  border: 0;
+  border-radius: 6px;
+  padding: 5px 8px;
+  font-size: 12px;
+  font-weight: 600;
+  background: transparent;
+  color: var(--text-secondary);
+  box-shadow: none;
+}
+body.ui3 .sidebar-tabs .nav-tab-btn.active {
+  background: var(--surface-hover);
+  color: var(--text-primary);
+}
+body.ui3 .sidebar-tabs .nav-tab-btn.active::after { display: none; }
+
+/* --- Main menu (logo ▾) with fly-outs --------------------------------------- */
+.ui3-main-menu {
+  position: fixed;
+  z-index: 3000;
+  width: 240px;
+  padding: 6px;
+  border-radius: 12px;
+  background: #1e1e22;
+  color: #f4f4f5;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.5);
+  font-size: 13px;
+}
+.ui3-main-menu[hidden] { display: none; }
+
+.ui3-main-menu #ui3MenuTop > button {
+  all: unset;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: auto;
+  min-height: 30px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+  color: inherit;
+  font-size: 13px;
+}
+.ui3-main-menu #ui3MenuTop > button:hover,
+.ui3-main-menu #ui3MenuTop > button:focus-visible { background: var(--brand-action); color: #ffffff; }
+.ui3-main-menu #ui3MenuTop > button svg,
+.ui3-main-menu #ui3MenuTop > button i { width: 14px; height: 14px; }
+
+/* The menu bar becomes a vertical list; each menu flies out to the right. */
+.ui3-main-menu .app-menu-bar {
+  display: flex !important;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  border: 0;
+}
+
+/* A hover bridge so the pointer can cross the 6px gap into the fly-out. */
+
+body.theme-axiom-light .ui3-main-menu,
+body.theme-light .ui3-main-menu {
+  background: #ffffff;
+  color: #0f172a;
+  border-color: rgba(15, 23, 42, 0.12);
+  box-shadow: 0 18px 48px rgba(15, 23, 42, 0.18);
+}
+
+body.theme-high-contrast .ui3-main-menu { background: #000000; color: #ffffff; border: 2px solid #ffffff; }
+body.theme-high-contrast .ui3-main-menu #ui3MenuTop > button:hover { background: #ffffff; color: #000000; }
+
+/* --- Right panel header ---------------------------------------------------- */
+body.ui3 .ui3-right-head {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 10px 8px;
+  border-bottom: 1px solid var(--border-subtle);
+  flex: 0 0 auto;
+}
+body.ui3 .ui3-avatars { display: flex; align-items: center; min-width: 0; }
+body.ui3 .ui3-share-slot { display: flex; align-items: center; gap: 6px; }
+body.ui3 #btnPlayProtoTop {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0;
+}
+body.ui3 #btnPlayProtoTop svg,
+body.ui3 #btnPlayProtoTop i { font-size: 14px; }
+body.ui3 #btnTopShare {
+  height: 30px;
+  padding: 0 14px;
+  border-radius: 8px;
+  background: var(--brand-action);
+  border: 0;
+  color: #ffffff;
+  font-weight: 600;
+  font-size: 12px;
+}
+body.ui3 #btnTopShare:hover { background: color-mix(in srgb, var(--brand-action) 85%, black); }
+body.ui3.theme-high-contrast #btnTopShare { background: #ffffff; color: #000000; }
+
+body.ui3 .ui3-view-row { gap: 2px; }
+body.ui3 .ui3-view-row .zoom-pill { margin: 0; }
+body.ui3 .ui3-view-row .top-action-menu { position: relative; }
+body.ui3 .ui3-view-row .top-action-menu-panel {
+  right: 0;
+  left: auto;
+  top: calc(100% + 6px);
+}
+
+/* Design / Prototype / Inspect / Export: plain text tabs. */
+body.ui3 .right-sidebar-header { padding: 6px 8px 0; border-bottom: 1px solid var(--border-subtle); }
+body.ui3 .right-segmented-tabs {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  gap: 2px;
+  margin-right: 0;
+}
+body.ui3 .right-tab-btn {
+  border-radius: 6px 6px 0 0;
+  padding: 7px 6px 8px;
+  font-size: 12px;
+  color: var(--text-secondary);
+  border-bottom: 2px solid transparent;
+}
+body.ui3 .right-tab-btn:hover { color: var(--text-primary); }
+body.ui3 .right-tab-btn.active {
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-primary);
+  border-bottom-color: var(--text-primary);
+}
+
+/* Sentence-case, quieter section titles. */
+body.ui3 .right-inspector .section-title {
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+body.ui3 .right-inspector .inspector-subhead { padding-top: 10px; }
+
+/* --- Floating tool bar + Dev Mode toggle ----------------------------------- */
+body.ui3 .tool-shelf {
+  bottom: 16px;
+  border-radius: 14px;
+  padding: 4px;
+}
+body.ui3 .ui3-devmode-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  margin-left: 4px;
+  padding: 0 8px 0 6px;
+  border: 0;
+  border-left: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 0 8px 8px 0;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+body.ui3 .ui3-devmode-toggle:hover { color: var(--text-primary); }
+body.ui3 .ui3-switch {
+  width: 26px;
+  height: 16px;
+  border-radius: 8px;
+  background: var(--border-strong);
+  position: relative;
+  transition: background 0.15s;
+}
+body.ui3 .ui3-switch > span {
+  position: absolute;
+  top: 2px; left: 2px;
+  width: 12px; height: 12px;
+  border-radius: 50%;
+  background: #ffffff;
+  transition: transform 0.15s;
+}
+body.ui3 .ui3-devmode-toggle.is-on { color: #4ade80; }
+body.ui3 .ui3-devmode-toggle.is-on .ui3-switch { background: #16a34a; }
+body.ui3 .ui3-devmode-toggle.is-on .ui3-switch > span { transform: translateX(10px); }
+body.ui3.theme-axiom-light .ui3-devmode-toggle,
+body.ui3.theme-light .ui3-devmode-toggle { border-left-color: rgba(0, 0, 0, 0.1); color: #475569; }
+body.ui3.theme-axiom-light .ui3-devmode-toggle.is-on,
+body.ui3.theme-light .ui3-devmode-toggle.is-on { color: #15803d; }
+
+/* --- Canvas corner: issues + variables drawer ------------------------------ */
+body.ui3 .ui3-canvas-corner {
+  position: absolute;
+  left: 32px;
+  bottom: 16px;
+  z-index: 79;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--surface-raised);
+  border: 1px solid var(--border-subtle);
+  box-shadow: var(--ui3-panel-shadow);
+}
+body.ui3 .ui3-canvas-corner > * { margin: 0; }
+body.ui3 .ui3-canvas-corner:empty { display: none; }
+
+/* Below ~1000px of canvas the centred tool bar would reach the chip: lift the chip above it. */
+@media (max-width: 1280px) { body.ui3 .ui3-canvas-corner { bottom: 64px; } }
+
+/* --- Narrow windows --------------------------------------------------------- */
+@media (max-width: 1100px) {
+  body.ui3 .left-sidebar { width: 220px; flex-basis: 220px; }
+  body.ui3 .ui3-view-row .zoom-pill #btnZoomFit { display: none; }
+}
+@media (max-width: 820px) {
+  body.ui3 .axiom-workspace-body { padding: 0; gap: 0; }
+  body.ui3 .left-sidebar,
+  body.ui3 .right-inspector,
+  body.ui3 .canvas-wrapper { border-radius: 0; box-shadow: none; }
+}
+
+/* --- Overrides for the classic top bar's narrow-window rules ----------------- */
+body.ui3 #ui3FileSlot #projectTitleInput { display: block !important; }
+body.ui3 #ui3SearchSlot #btnOpenCommandPalette .cmd-k-text { display: inline !important; }
+body.ui3 #topBarModeSwitcher .mode-tab { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+body.ui3 #btnPlayProtoTop [data-icon],
+body.ui3 #btnPlayProtoTop svg { width: 14px; height: 14px; display: inline-flex; }
+
+/* Corner chip: compact icons; the labels stay as tooltips. */
+body.ui3 .ui3-canvas-corner #statusIssuesCount,
+body.ui3 .ui3-canvas-corner #btnToggleBottomDrawer {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 26px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  font-size: 11px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+body.ui3 .ui3-canvas-corner #btnToggleBottomDrawer { color: var(--text-secondary); }
+body.ui3 .ui3-canvas-corner > *:hover { background: var(--surface-hover); }
+
+/* --- "Show UI" button while the panels are hidden (both layouts) ------------ */
+.ui3-show-ui-btn {
+  position: absolute; /* inside the canvas, just past the rulers */
+  top: 32px;
+  left: 32px;
+  z-index: 2500;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  padding: 0 10px 0 8px;
+  border-radius: 10px;
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-raised);
+  color: var(--text-primary);
+  font: 600 12px var(--font-ui, system-ui, sans-serif);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  cursor: pointer;
+}
+.ui3-show-ui-btn[hidden] { display: none; }
+.ui3-show-ui-btn:hover { background: var(--surface-hover); }
+.ui3-show-ui-btn:focus-visible { outline: 2px solid var(--brand-accent); outline-offset: 2px; }
+.ui3-show-ui-btn .ui3-show-ui-icon { font-size: 14px; color: var(--text-secondary); }
+.ui3-show-ui-btn kbd {
+  font: 500 11px var(--font-ui, system-ui, sans-serif);
+  color: var(--text-secondary);
+  padding: 1px 5px;
+  border-radius: 4px;
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-input);
+}
+body.theme-high-contrast .ui3-show-ui-btn { background: #000000; color: #ffffff; border: 2px solid #ffffff; }
+
+/* ------------------------------------------------------------------
+   Agent changes: review panel, toolbar badge, canvas outlines
+   ------------------------------------------------------------------ */
+.agent-review-btn { position: relative; display: inline-flex; align-items: center; gap: 6px; }
+.agent-review-btn.active { background: var(--surface-hover); }
+.agent-review-badge {
+  min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px;
+  background: #f59e0b; color: #111827; font-size: 10px; font-weight: 700;
+  display: inline-flex; align-items: center; justify-content: center;
+}
+.agent-review-badge[hidden] { display: none; }
+.agent-review-panel {
+  position: fixed; top: 64px; right: 268px; z-index: 3000;
+  width: 340px; max-height: calc(100vh - 96px); overflow-y: auto;
+  padding: 12px; border-radius: 12px;
+  background: var(--surface-raised); color: var(--text-primary);
+  border: 1px solid var(--border-subtle);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35), 0 12px 32px rgba(0, 0, 0, 0.3);
+  font-size: 12px;
+}
+.agent-review-panel[hidden] { display: none; }
+@media (max-width: 1100px) { .agent-review-panel { right: 12px; } }
+.agent-review-head { display: flex; align-items: center; gap: 6px; margin-bottom: 10px; }
+.agent-review-head strong { flex: 1; font-size: 13px; }
+.agent-review-icon { background: none; border: 0; color: var(--text-secondary); cursor: pointer; padding: 4px; border-radius: 6px; display: inline-flex; }
+.agent-review-icon:hover { background: var(--surface-hover); color: var(--text-primary); }
+.agent-review-modes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; padding: 2px; border-radius: 8px; background: var(--surface-input); }
+.agent-review-modes button { border: 0; background: none; color: var(--text-secondary); padding: 6px 4px; border-radius: 6px; cursor: pointer; font-size: 12px; }
+.agent-review-modes button.active { background: var(--surface-raised); color: var(--text-primary); font-weight: 600; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25); }
+.agent-review-hint { color: var(--text-secondary); margin: 6px 2px 4px; line-height: 1.4; }
+.agent-review-panel h4 { display: flex; justify-content: space-between; margin: 14px 2px 6px; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-secondary); }
+.agent-review-item { border: 1px solid var(--border-subtle); border-radius: 8px; padding: 8px; margin-bottom: 6px; }
+.agent-review-who { color: var(--text-secondary); font-size: 11px; }
+.agent-review-what { font-weight: 600; margin: 2px 0 4px; word-break: break-word; }
+.agent-review-line { color: var(--text-secondary); line-height: 1.4; word-break: break-word; }
+.agent-review-reason { color: #f59e0b; margin-top: 4px; }
+.agent-review-actions { display: flex; gap: 6px; margin-top: 8px; }
+.agent-review-actions button { padding: 4px 10px; border-radius: 6px; border: 1px solid var(--border-subtle); background: none; color: var(--text-primary); cursor: pointer; font-size: 12px; }
+.agent-review-actions button:hover { background: var(--surface-hover); }
+.agent-review-actions button.primary { background: var(--brand-accent); border-color: var(--brand-accent); color: #ffffff; }
+.agent-review-empty { color: var(--text-secondary); margin: 4px 2px; }
+.agent-review-activity { list-style: none; margin: 0; padding: 0; }
+.agent-review-activity li { padding: 5px 2px; border-bottom: 1px solid var(--border-subtle); line-height: 1.4; word-break: break-word; }
+.agent-review-activity li span { font-weight: 600; }
+.agent-review-activity li em { display: block; font-style: normal; color: var(--text-secondary); font-size: 11px; }
+.agent-highlights { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 5; }
+.agent-highlight { position: absolute; border: 2px dashed #f59e0b; border-radius: 3px; box-sizing: border-box; }
+body.theme-high-contrast .agent-review-panel { background: #000000; border: 2px solid #ffffff; }
+body.theme-high-contrast .agent-highlight { border-color: #ffff00; }
+.agent-review-panel code { font-size: 11px; padding: 1px 4px; border-radius: 4px; background: var(--surface-input); word-break: break-all; }
+.agent-review-link { margin-left: 6px; background: none; border: 0; padding: 0; color: var(--brand-accent); cursor: pointer; font-size: 11px; }
+.agent-connect-form { display: grid; grid-template-columns: 1fr auto; gap: 6px; margin-top: 8px; }
+.agent-connect-form input, .agent-connect-form select { grid-column: 1 / -1; padding: 6px 8px; border-radius: 6px; border: 1px solid var(--border-subtle); background: var(--surface-input); color: var(--text-primary); font-size: 12px; }
+.agent-connect-form select { grid-column: 1; }
+.agent-connect-form button { padding: 6px 12px; border-radius: 6px; border: 0; background: var(--brand-accent); color: #ffffff; cursor: pointer; font-size: 12px; }
+
+/* ------------------------------------------------------------------
+   Help Center
+   ------------------------------------------------------------------ */
+.help-center-backdrop { position: fixed; inset: 0; z-index: 6000; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, 0.55); padding: 24px; }
+.help-center-backdrop[hidden] { display: none; }
+.help-center {
+  width: min(1040px, 100%); height: min(720px, 100%); display: flex; flex-direction: column;
+  background: var(--surface-raised); color: var(--text-primary);
+  border: 1px solid var(--border-subtle); border-radius: 14px; overflow: hidden;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.45); font-size: 13px;
+}
+.help-center-head { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-bottom: 1px solid var(--border-subtle); }
+.help-center-head h2 { margin: 0; font-size: 15px; font-weight: 600; white-space: nowrap; }
+.help-center-head input[type="search"] {
+  flex: 1; min-width: 120px; padding: 7px 10px; border-radius: 8px; font-size: 13px;
+  border: 1px solid var(--border-subtle); background: var(--surface-input); color: var(--text-primary);
+}
+.help-platform { display: inline-flex; padding: 2px; gap: 2px; border-radius: 8px; background: var(--surface-input); }
+.help-platform button { border: 0; background: none; color: var(--text-secondary); padding: 5px 9px; border-radius: 6px; cursor: pointer; font-size: 12px; white-space: nowrap; }
+.help-platform button.active { background: var(--surface-raised); color: var(--text-primary); font-weight: 600; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25); }
+.help-icon-btn { background: none; border: 0; color: var(--text-secondary); padding: 6px; border-radius: 6px; cursor: pointer; display: inline-flex; }
+.help-icon-btn:hover { background: var(--surface-hover); color: var(--text-primary); }
+.help-center-body { flex: 1; display: grid; grid-template-columns: 240px 1fr; min-height: 0; }
+.help-nav { overflow-y: auto; padding: 8px; border-right: 1px solid var(--border-subtle); display: flex; flex-direction: column; gap: 1px; }
+.help-nav-item { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; border: 0; background: none; color: var(--text-secondary); padding: 7px 9px; border-radius: 7px; cursor: pointer; font-size: 13px; }
+.help-nav-item:hover { background: var(--surface-hover); color: var(--text-primary); }
+.help-nav-item.active { background: var(--surface-hover); color: var(--text-primary); font-weight: 600; }
+.help-nav-item [data-icon] { flex: none; width: 16px; height: 16px; display: inline-flex; }
+.help-nav-foot { margin-top: auto; padding-top: 8px; border-top: 1px solid var(--border-subtle); }
+.help-content { overflow-y: auto; padding: 22px 30px 30px; line-height: 1.6; outline: none; }
+.help-content h2 { margin: 0 0 4px; font-size: 20px; }
+.help-content h3 { margin: 22px 0 8px; font-size: 14px; }
+.help-content p, .help-content li { color: var(--text-primary); }
+.help-content ol, .help-content ul { padding-left: 20px; margin: 6px 0 10px; }
+.help-content li { margin: 4px 0; }
+.help-summary { color: var(--text-secondary) !important; margin: 0 0 12px; }
+.help-content table { width: 100%; border-collapse: collapse; margin: 8px 0 12px; }
+.help-content th { text-align: left; font-weight: 600; color: var(--text-secondary); font-size: 12px; padding: 6px 8px; border-bottom: 1px solid var(--border-subtle); }
+.help-content td { padding: 7px 8px; border-bottom: 1px solid var(--border-subtle); vertical-align: top; }
+.help-content kbd {
+  display: inline-block; min-width: 18px; padding: 1px 6px; border-radius: 5px; text-align: center;
+  font: 600 12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
+  background: var(--surface-input); border: 1px solid var(--border-subtle); border-bottom-width: 2px; color: var(--text-primary); white-space: nowrap;
+}
+.help-content code { font-size: 12px; padding: 1px 5px; border-radius: 4px; background: var(--surface-input); }
+.help-tip { padding: 10px 12px; border-radius: 8px; background: var(--surface-input); border-left: 3px solid var(--brand-accent); }
+.help-next { margin-top: 24px; padding-top: 14px; border-top: 1px solid var(--border-subtle); text-align: right; }
+.help-next button, .help-results button { border: 0; background: none; color: var(--brand-accent); cursor: pointer; font-size: 13px; padding: 4px 0; }
+.help-results { list-style: none; padding: 0 !important; }
+.help-results button { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; padding: 8px 10px; width: 100%; border-radius: 8px; }
+.help-results button:hover { background: var(--surface-hover); }
+.help-results button span { color: var(--text-secondary); font-size: 12px; }
+.help-key-groups { columns: 2 320px; column-gap: 28px; }
+.help-key-groups section { break-inside: avoid; margin-bottom: 8px; }
+.help-key-groups h3 { margin-top: 10px; }
+.help-keys td:last-child { text-align: right; white-space: nowrap; }
+.help-corner-btn {
+  position: absolute; right: 16px; bottom: 16px; z-index: 40; width: 30px; height: 30px; border-radius: 50%;
+  border: 1px solid var(--border-subtle); background: var(--surface-raised); color: var(--text-secondary);
+  font-weight: 700; font-size: 14px; cursor: pointer; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+}
+.help-corner-btn:hover { color: var(--text-primary); background: var(--surface-hover); }
+@media (max-width: 760px) {
+  .help-center-body { grid-template-columns: 1fr; }
+  .help-nav { flex-direction: row; overflow-x: auto; border-right: 0; border-bottom: 1px solid var(--border-subtle); }
+  .help-nav-item { width: auto; white-space: nowrap; }
+  .help-nav-foot { display: none; }
+  .help-platform { display: none; }
+}
+body.theme-high-contrast .help-center { background: #000000; border: 2px solid #ffffff; }
+body.theme-high-contrast .help-content kbd { border-color: #ffffff; }

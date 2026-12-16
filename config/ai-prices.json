@@ -1,0 +1,4 @@
+{
+  "_comment": "Price overrides in USD per 1M tokens, used before OpenRouter's live prices. Keys are vendor/model ids (anthropic/claude-opus-5-5, openai/gpt-4o, google/gemini-2.5-pro); dots, colons and underscores match dashes, and a trailing date is ignored. Example: \"anthropic/claude-opus-5-5\": { \"input\": 5, \"output\": 25, \"contextWindow\": 1000000 }",
+  "models": {}
+}

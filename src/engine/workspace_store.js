@@ -7,13 +7,40 @@ const ACTIVE_FILE_KEY = 'designforge_workspace_active_file_v1';
 const PROFILE_INDEX_KEY = 'designforge_workspace_profiles_v1';
 const ACTIVE_PROFILE_KEY = 'designforge_workspace_active_profile_v1';
 const NOTIFICATIONS_KEY = 'designforge_workspace_notifications_v1';
-const REACT_LIBRARIES_KEY = 'designforge_workspace_react_libraries_v1';
 const LAST_VIEW_KEY = 'designforge_last_active_view';
 const AUTH_SESSION_KEY = 'designforge_auth_session_v1';
 
 export const VALID_PROJECT_ROLES = ['Project Lead', 'Designer', 'Viewer'];
 
 export class WorkspaceStore {
+  constructor() {
+    /** @type {Set<(event: { type: string, fileId?: string, projectId?: string }) => void>} */
+    this.listeners = new Set();
+    this.silent = 0;
+  }
+
+  /**
+   * Hear about saved, deleted and renamed design files and projects
+   * (FolderSync mirrors them to disk). Returns an unsubscribe function.
+   */
+  subscribe(fn) {
+    this.listeners.add(fn);
+    return () => this.listeners.delete(fn);
+  }
+
+  emit(event) {
+    if (this.silent) return;
+    for (const fn of this.listeners) {
+      try { fn(event); } catch (error) { console.warn('Workspace listener failed:', error); }
+    }
+  }
+
+  /** Run fn without telling listeners (used when a change came from disk). */
+  withoutEvents(fn) {
+    this.silent++;
+    try { return fn(); } finally { this.silent--; }
+  }
+
   requireStorage() {
     if (typeof localStorage === 'undefined') {
       throw new Error('Workspace persistence is unavailable in this browser context.');
@@ -231,6 +258,7 @@ export class WorkspaceStore {
     project.updatedAt = new Date().toISOString();
 
     this.writeJson(PROJECT_INDEX_KEY, projects);
+    this.emit({ type: 'project-updated', projectId });
     return project;
   }
 
@@ -371,6 +399,7 @@ export class WorkspaceStore {
 
     storage.setItem(ACTIVE_FILE_KEY, fileId);
     storage.setItem(ACTIVE_PROJECT_KEY, projectId);
+    this.emit({ type: 'file-saved', fileId, projectId });
     return file;
   }
 
@@ -407,6 +436,7 @@ export class WorkspaceStore {
         this.writeJson(PROJECT_INDEX_KEY, projects);
       }
     }
+    this.emit({ type: 'file-saved', fileId, projectId: file.projectId });
     return file;
   }
 
@@ -441,7 +471,58 @@ export class WorkspaceStore {
     if (this.getActiveFileId() === fileId) {
       storage.removeItem(ACTIVE_FILE_KEY);
     }
+    this.emit({ type: 'file-deleted', fileId });
     return true;
+  }
+
+  /**
+   * Add or update a design file that came from the folder on disk, creating
+   * its project if this browser has not seen it. Listeners are not told,
+   * so it is not written straight back.
+   * @param {{ id: string, projectId: string, projectName: string, name: string, updatedAt: string }} meta
+   * @param {object} document
+   */
+  importDesignFile(meta, document) {
+    if (document?.schemaVersion !== SCHEMA_VERSION || !Array.isArray(document.pages) || !document.pages.length) {
+      throw new Error(`"${meta.name}" is not a supported DesignForge document.`);
+    }
+    return this.withoutEvents(() => {
+      const projects = this.readJson(PROJECT_INDEX_KEY, []);
+      let project = projects.find(p => p.id === meta.projectId);
+      if (!project) {
+        const profile = this.getActiveProfile() || { id: 'user_lead', name: 'DesignForge Designer', email: '' };
+        project = {
+          id: meta.projectId,
+          name: meta.projectName || 'Local storage',
+          description: '',
+          createdAt: meta.updatedAt,
+          updatedAt: meta.updatedAt,
+          leadId: profile.id,
+          members: [{ userId: profile.id, name: profile.name, email: profile.email || '', role: 'Project Lead', addedAt: meta.updatedAt, addedBy: 'Folder' }],
+          fileCount: 0
+        };
+        projects.push(project);
+      } else if (meta.projectName && project.name !== meta.projectName && Date.parse(meta.updatedAt) > Date.parse(project.updatedAt || 0)) {
+        project.name = meta.projectName;
+      }
+      if (Date.parse(meta.updatedAt) > Date.parse(project.updatedAt || 0)) project.updatedAt = meta.updatedAt;
+      this.writeJson(PROJECT_INDEX_KEY, projects);
+
+      this.requireStorage().setItem(`designforge_workspace_document_${meta.id}`, JSON.stringify(document));
+      const files = this.readJson(FILES_INDEX_KEY, []);
+      const existing = files.find(f => f.id === meta.id);
+      if (existing) Object.assign(existing, { name: meta.name || existing.name, projectId: meta.projectId, updatedAt: meta.updatedAt });
+      else files.unshift({ id: meta.id, projectId: meta.projectId, name: meta.name || document.name || 'Untitled Document', createdAt: meta.updatedAt, updatedAt: meta.updatedAt });
+      this.writeJson(FILES_INDEX_KEY, files);
+      return meta.id;
+    });
+  }
+
+  /** The saved document of a design file, or null (no checks, no side effects). */
+  peekDesignFile(fileId) {
+    const raw = this.requireStorage().getItem(`designforge_workspace_document_${fileId}`);
+    if (!raw) return null;
+    try { return JSON.parse(raw); } catch { return null; }
   }
 
   getRecentFiles(limit = 10) {
@@ -607,25 +688,5 @@ export class WorkspaceStore {
 
   saveNotifications(notifications) {
     this.writeJson(NOTIFICATIONS_KEY, notifications);
-  }
-
-  getReactLibraries() {
-    const libraries = this.readJson(REACT_LIBRARIES_KEY, []);
-    return Array.isArray(libraries) ? libraries : [];
-  }
-
-  addReactLibrary(library) {
-    const libraries = this.getReactLibraries();
-    const existingIndex = libraries.findIndex(item => item.name === library.name);
-    const record = { ...library, updatedAt: new Date().toISOString() };
-    if (existingIndex >= 0) libraries[existingIndex] = record;
-    else libraries.unshift(record);
-    this.writeJson(REACT_LIBRARIES_KEY, libraries);
-    return record;
-  }
-
-  removeReactLibrary(name) {
-    const libraries = this.getReactLibraries().filter(library => library.name !== name);
-    this.writeJson(REACT_LIBRARIES_KEY, libraries);
   }
 }

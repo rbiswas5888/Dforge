@@ -38,21 +38,21 @@ class ModelManager:
             MockAdapter(model_id="mock-synth-v1")
         )
 
-        # 2. Local Ollama - Llama 3.1
+        # 2. Local Ollama (model discovered at runtime)
         self.register_model(
             ModelInfo(
-                id="llama3.1",
-                name="Llama 3.1 (Ollama Local)",
-                version="8B-Instruct",
+                id="ollama",
+                name="Ollama (installed model)",
+                version="auto",
                 model_type="reasoning",
                 provider="ollama",
                 deployment="local",
                 status="ready",
                 capabilities=["text", "structured_dfir", "fast_edit"],
-                context_length=128000,
+                context_length=8192,
                 is_default=False
             ),
-            OllamaAdapter(model_id="llama3.1")
+            OllamaAdapter()
         )
 
         # 3. Candidate 1: Qwen3-VL-8B-Instruct (Visual understanding)

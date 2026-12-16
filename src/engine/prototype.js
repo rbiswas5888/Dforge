@@ -18,6 +18,9 @@
  */
 
 import { computeWorldBounds } from './layout.js';
+import { EMBED_KINDS, PLAYER_SCRIPTS, embedHtml, embedPlayerRuntime } from './embeds.js';
+import { isVectorNode, nodePathSegments, serializePath } from './vector_path.js';
+import { collectSpringEasings } from './prototype/spring_easing.js';
 import {
   AnalyticalSpring,
   CubicBezier,
@@ -29,9 +32,11 @@ import {
   PrototypingHFSM,
   PrototypeDiagnosticsEngine
 } from '../editor-core/index.js';
-import { ExpressionEvaluator } from './prototype/expressions.js';
+import { ExpressionEvaluator, evaluateExpression as evaluateExprSafe, createExpressionRuntime } from './prototype/expressions.js';
 import { ComponentStateMachine } from './prototype/state_machine.js';
 import { PrototypeDataLayer } from './prototype/data_layer.js';
+// Through import.meta.url so the production build serves the fingerprinted file.
+const LOGO_URL = new URL('../../assets/logo-64.png', import.meta.url).href;
 
 const PROTOTYPE_RUNTIME_SCRIPT = String.raw`
 (function () {
@@ -57,7 +62,7 @@ const PROTOTYPE_RUNTIME_SCRIPT = String.raw`
   const btnCloseDebugger = document.getElementById('btnCloseDebugger');
 
   const pages = doc.pages || [];
-  let page = pages[0] || { nodes: {} };
+  let page = pages.find(p => p.nodes && p.nodes[doc.initialFrameId]) || pages[0] || { nodes: {} };
   let currentFrameId = doc.initialFrameId;
   const history = [];
   const overlays = [];
@@ -115,50 +120,12 @@ const PROTOTYPE_RUNTIME_SCRIPT = String.raw`
     return cssColor(fill.color, '#334155');
   }
 
-  // Evaluates mathematical/logical expressions in prototype scope
+  // Evaluates mathematical/logical expressions in prototype scope.
+  // Delegates to the AST-based sandbox in prototype/expressions.js, which
+  // never uses new Function/eval and so cannot reach JS globals.
   function evaluateExpr(expr, scope = {}) {
     if (!expr || typeof expr !== 'string') return expr;
-    const s = { ...variables, ...scope };
-    s.min = Math.min;
-    s.max = Math.max;
-    s.round = Math.round;
-    s.floor = Math.floor;
-    s.ceil = Math.ceil;
-    s.abs = Math.abs;
-    s.clamp = (val, min, max) => Math.min(Math.max(val, min), max);
-    s.concat = (...args) => args.join('');
-    s.contains = (str, sub) => String(str || '').includes(sub);
-    s.upper = (str) => String(str || '').toUpperCase();
-    s.lower = (str) => String(str || '').toLowerCase();
-    s.length = (str) => String(str || '').length;
-    s.trim = (str) => String(str || '').trim();
-    s.len = (list) => Array.isArray(list) ? list.length : (list ? Object.keys(list).length : 0);
-    s.sum = (list) => Array.isArray(list) ? list.reduce((a, b) => a + (Number(b) || 0), 0) : 0;
-    s.avg = (list) => Array.isArray(list) && list.length ? s.sum(list) / list.length : 0;
-    s.if = (cond, thenVal, elseVal) => cond ? thenVal : elseVal;
-    s.isEmail = (str) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(str || '').trim());
-    s.isPhone = (str) => /^[+]?[(]?[0-9]{1,4}[)]?[-\s./0-9]{6,15}$/.test(String(str || '').trim());
-    s.required = (val) => val !== null && val !== undefined && val !== '';
-
-    let norm = expr.trim()
-      .replace(/\band\b/g, '&&')
-      .replace(/\bor\b/g, '||')
-      .replace(/\bnot\s+/g, '!')
-      .replace(/\bif\s*\(/g, '__if(');
-
-    if (s['if']) {
-      s['__if'] = s['if'];
-      delete s['if'];
-    }
-
-    try {
-      const keys = Object.keys(s).filter(k => /^[a-zA-Z_$][a-zA-Z0-9_$]*$/.test(k));
-      const vals = keys.map(k => s[k]);
-      const fn = new Function(...keys, '"use strict"; return (' + norm + ');');
-      return fn(...vals);
-    } catch (e) {
-      return null;
-    }
+    return evaluateExprSafe(expr, { ...variables, ...scope });
   }
 
   // Interpolates variable expressions like {counter} in text content
@@ -270,6 +237,38 @@ const PROTOTYPE_RUNTIME_SCRIPT = String.raw`
       element.style.boxShadow = style.shadows.map(shadow => (shadow.x || 0) + 'px ' + (shadow.y || 0) + 'px ' + (shadow.blur || 0) + 'px ' + cssColor(shadow.color, 'rgba(0,0,0,.35)')).join(', ');
     }
     if (node.type === 'ellipse') element.style.borderRadius = '50%';
+    const vectorPath = page.prototypePaths && page.prototypePaths[node.id];
+    if (vectorPath) {
+      // Vectors, pen paths and arrows draw as inline SVG instead of a filled box.
+      const fill = fillStyle(node);
+      const ns = 'http://www.w3.org/2000/svg';
+      const svg = document.createElementNS(ns, 'svg');
+      svg.setAttribute('width', '100%');
+      svg.setAttribute('height', '100%');
+      svg.setAttribute('viewBox', '0 0 ' + Math.max(1, transform.width || 0) + ' ' + Math.max(1, transform.height || 0));
+      svg.setAttribute('preserveAspectRatio', 'none');
+      svg.style.overflow = 'visible';
+      const path = document.createElementNS(ns, 'path');
+      path.setAttribute('d', vectorPath);
+      path.setAttribute('fill', fill.indexOf('gradient') === -1 ? fill : '#94a3b8');
+      if (stroke) {
+        path.setAttribute('stroke', cssColor(stroke.color, '#94a3b8'));
+        path.setAttribute('stroke-width', String(stroke.width || 1));
+        path.setAttribute('vector-effect', 'non-scaling-stroke');
+        path.setAttribute('stroke-linecap', stroke.cap || 'round');
+        path.setAttribute('stroke-linejoin', stroke.join || 'round');
+      }
+      svg.appendChild(path);
+      element.appendChild(svg);
+      element.style.background = 'transparent';
+      element.style.border = 'none';
+      element.style.borderRadius = '0';
+    }
+    if (node.embed && window.mountEmbed) {
+      // YouTube, Vimeo, Lottie, Rive and video layers play for real here.
+      window.mountEmbed(element, node.embed, embedHtml(node.embed));
+      element.style.background = '#000';
+    }
     if (node.type === 'star') element.style.clipPath = 'polygon(50% 0%, 62% 35%, 100% 38%, 72% 61%, 82% 100%, 50% 77%, 18% 100%, 28% 61%, 0 38%, 38% 35%)';
     if (node.type === 'polygon') element.style.clipPath = 'polygon(50% 0%, 100% 100%, 0 100%)';
     if (node.type === 'section' || node.type === 'slice') {
@@ -372,11 +371,32 @@ const PROTOTYPE_RUNTIME_SCRIPT = String.raw`
             e.stopPropagation();
             runInteraction(interaction, node);
           });
-        } else if (trigger === 'while_hovering' || trigger === 'while-hovering') {
+        } else if (trigger === 'hover' || trigger === 'while_hovering' || trigger === 'while-hovering') {
           // Chapter 3 & 12: While hovering with auto-revert on leave
           let prevHoverStyle = null;
+          const navigates = (interaction.action || 'navigate') === 'navigate' || interaction.action === 'navigate_to';
           element.addEventListener('pointerenter', (e) => {
             e.stopPropagation();
+            if (navigates) {
+              // Hover-to-navigate: the hotspot is gone once the new screen shows,
+              // so watch its old area and go back when the pointer leaves it (as Figma does).
+              const hot = element.getBoundingClientRect();
+              const before = history.length;
+              runInteraction(interaction, node);
+              if (history.length === before) return;
+              const stop = () => {
+                screen.removeEventListener('pointermove', watch);
+                screen.removeEventListener('pointerleave', leave);
+              };
+              const back = () => { stop(); if (history.length > before - 1) goBackScreen(); };
+              const watch = (ev) => {
+                if (ev.clientX < hot.left || ev.clientX > hot.right || ev.clientY < hot.top || ev.clientY > hot.bottom) back();
+              };
+              const leave = () => back();
+              screen.addEventListener('pointermove', watch);
+              screen.addEventListener('pointerleave', leave);
+              return;
+            }
             prevHoverStyle = {
               background: element.style.background,
               border: element.style.border,
@@ -385,9 +405,12 @@ const PROTOTYPE_RUNTIME_SCRIPT = String.raw`
               opacity: element.style.opacity
             };
             runInteraction(interaction, node);
+            // A hover overlay must not take the pointer, or it would close at once.
+            if (interaction.action === 'overlay' && overlays.length) overlays[overlays.length - 1].style.pointerEvents = 'none';
           });
           element.addEventListener('pointerleave', (e) => {
             e.stopPropagation();
+            if (interaction.action === 'overlay') closeOverlay();
             if (prevHoverStyle) {
               element.style.background = prevHoverStyle.background;
               element.style.border = prevHoverStyle.border;
@@ -400,7 +423,7 @@ const PROTOTYPE_RUNTIME_SCRIPT = String.raw`
               runInteraction(interaction.revertAction, node);
             }
           });
-        } else if (trigger === 'while_pressing' || trigger === 'while-pressing') {
+        } else if (trigger === 'press' || trigger === 'while_pressing' || trigger === 'while-pressing') {
           // Chapter 3: While pressing with auto-revert on release
           let prevPressStyle = null;
           const handlePress = (e) => {
@@ -411,9 +434,11 @@ const PROTOTYPE_RUNTIME_SCRIPT = String.raw`
               transform: element.style.transform
             };
             runInteraction(interaction, node);
+            if (interaction.action === 'overlay' && overlays.length) overlays[overlays.length - 1].style.pointerEvents = 'none';
           };
           const handleRelease = (e) => {
             if (prevPressStyle) {
+              if (interaction.action === 'overlay') closeOverlay();
               element.style.background = prevPressStyle.background;
               element.style.boxShadow = prevPressStyle.boxShadow;
               element.style.transform = prevPressStyle.transform;
@@ -426,7 +451,7 @@ const PROTOTYPE_RUNTIME_SCRIPT = String.raw`
           element.addEventListener('pointerdown', handlePress);
           element.addEventListener('pointerup', handleRelease);
           element.addEventListener('pointerleave', handleRelease);
-        } else if (trigger === 'hover' || trigger === 'enter' || trigger === 'mouse_enter') {
+        } else if (trigger === 'enter' || trigger === 'mouse_enter') {
           element.addEventListener('pointerenter', (e) => {
             e.stopPropagation();
             runInteraction(interaction, node);
@@ -436,7 +461,7 @@ const PROTOTYPE_RUNTIME_SCRIPT = String.raw`
             e.stopPropagation();
             runInteraction(interaction, node);
           });
-        } else if (trigger === 'press' || trigger === 'down' || trigger === 'on_press' || trigger === 'touch_down') {
+        } else if (trigger === 'down' || trigger === 'on_press' || trigger === 'touch_down') {
           element.addEventListener('pointerdown', (e) => {
             e.stopPropagation();
             runInteraction(interaction, node);
@@ -463,17 +488,157 @@ const PROTOTYPE_RUNTIME_SCRIPT = String.raw`
     }
   }
 
+  const EASINGS = {
+    linear: 'linear',
+    'ease-in': 'ease-in',
+    'ease-out': 'ease-out',
+    'ease-in-out': 'ease-in-out',
+    gentle: 'cubic-bezier(0.25, 1.15, 0.5, 1)',
+    quick: 'cubic-bezier(0.2, 1.3, 0.4, 1)',
+    bouncy: 'cubic-bezier(0.3, 1.7, 0.45, 0.9)',
+    slow: 'cubic-bezier(0.35, 1.05, 0.4, 1)'
+  };
+  // Springs are solved ahead of time into CSS linear() curves (doc.springs);
+  // their duration is how long the spring takes to settle.
+  const springs = doc.springs || { presets: {}, table: {}, byInteraction: {}, fallbacks: {} };
+  const supportsLinearEasing = (() => {
+    try { return CSS.supports('animation-timing-function', 'linear(0, 0.5, 1)'); } catch (e) { return false; }
+  })();
+  function resolveTiming(easing, duration) {
+    const name = String(easing || '');
+    const key = name.startsWith('spring:') ? name.slice(7) : springs.presets[name];
+    const spring = key && springs.table[key];
+    if (spring) {
+      return {
+        duration: spring.duration,
+        easing: supportsLinearEasing ? spring.easing : (springs.fallbacks[name] || springs.fallbacks.custom || 'ease-out')
+      };
+    }
+    return {
+      duration: Number(duration) || 300,
+      easing: EASINGS[name] || (name.startsWith('cubic-bezier(') ? name : 'ease-out')
+    };
+  }
+  // Back / close plays the opposite of the transition that opened a screen.
+  const REVERSE = {
+    'slide-left': 'slide-out-right', 'slide-right': 'slide-out-left',
+    'slide-up': 'slide-out-down', 'slide-down': 'slide-out-up',
+    'slide-out-left': 'slide-right', 'slide-out-right': 'slide-left',
+    'slide-out-up': 'slide-down', 'slide-out-down': 'slide-up',
+    'move-in-left': 'move-out-right', 'move-in-right': 'move-out-left',
+    'move-in-up': 'move-out-down', 'move-in-down': 'move-out-up',
+    'move-out-left': 'move-in-right', 'move-out-right': 'move-in-left',
+    'move-out-up': 'move-in-down', 'move-out-down': 'move-in-up',
+    'push': 'push-right', 'push-right': 'push',
+    'push-up': 'push-down', 'push-down': 'push-up'
+  };
+
+  // Direction an animation travels in: the incoming screen enters moving this way.
+  function travel(animation) {
+    const dir = String(animation).match(/(left|right|up|down)$/)?.[1] || (animation === 'push' ? 'left' : null);
+    return dir;
+  }
+  const SMART_PROPS = ['left', 'top', 'width', 'height', 'backgroundColor', 'borderRadius', 'opacity', 'color', 'fontSize', 'transform'];
+
+  // Layers are matched between screens by their name path, as in Figma.
+  function layerMap(frameElement) {
+    const map = new Map();
+    const walk = (parent, path) => {
+      const seen = {};
+      for (const el of parent.children) {
+        if (!el.dataset.nodeId) continue;
+        const name = el.dataset.nodeName;
+        seen[name] = (seen[name] || 0) + 1;
+        const key = path + '/' + name + '#' + seen[name];
+        map.set(key, el);
+        walk(el, key);
+      }
+    };
+    walk(frameElement, '');
+    return map;
+  }
+
+  function smartStyle(el) {
+    const computed = getComputedStyle(el);
+    return Object.fromEntries(SMART_PROPS.map(p => [p, computed[p]]));
+  }
+
+  function takeOutgoingFrame() {
+    const el = screen.querySelector(':scope > .prototype-frame:not([data-outgoing])');
+    if (!el) return null;
+    const rect = el.getBoundingClientRect();
+    const host = screen.getBoundingClientRect();
+    const layers = new Map();
+    layerMap(el).forEach((layer, key) => layers.set(key, smartStyle(layer)));
+    return { el, layers, left: rect.left - host.left, top: rect.top - host.top };
+  }
+
+  function playTransition(outgoing, incoming, animation, easing, duration) {
+    if (!outgoing || !animation || animation === 'instant' || !incoming.animate) return;
+    const timing = resolveTiming(easing, duration);
+
+    if (animation === 'smart-animate') {
+      layerMap(incoming).forEach((layer, key) => {
+        const from = outgoing.layers.get(key);
+        const to = smartStyle(layer);
+        if (!from) layer.animate([{ opacity: 0 }, { opacity: to.opacity }], timing);
+        else if (SMART_PROPS.some(p => from[p] !== to[p])) layer.animate([from, to], timing);
+      });
+      return;
+    }
+
+    // The old screen stays beneath the new one while the transition runs.
+    const old = outgoing.el;
+    old.dataset.outgoing = 'true';
+    old.style.position = 'absolute';
+    old.style.margin = '0';
+    old.style.transformOrigin = 'top left';
+    old.style.left = outgoing.left + 'px';
+    old.style.top = outgoing.top + 'px';
+    old.style.pointerEvents = 'none';
+    screen.insertBefore(old, incoming);
+    incoming.style.zIndex = '1';
+
+    const w = screen.clientWidth;
+    const h = screen.clientHeight;
+    // 'translate' composes with the fit-to-screen transform instead of replacing it.
+    // Offsets for a screen sitting just past the edge it moves away from.
+    const dir = travel(animation);
+    const offset = (sign, scale = 1) => ({
+      left: [sign * w * scale, 0], right: [-sign * w * scale, 0],
+      up: [0, sign * h * scale], down: [0, -sign * h * scale]
+    })[dir] || [0, 0];
+    const t = ([x, y]) => x + 'px ' + y + 'px';
+    const PARALLAX = 0.3; // how far the screen underneath drifts in Slide transitions
+    let run;
+    if (animation === 'dissolve' || !dir) {
+      run = incoming.animate([{ opacity: 0 }, { opacity: 1 }], timing);
+    } else if (animation.startsWith('move-out') || animation.startsWith('slide-out')) {
+      // The old screen leaves on top, uncovering the new one.
+      old.style.zIndex = '2';
+      incoming.style.zIndex = '1';
+      run = old.animate([{ translate: '0px 0px' }, { translate: t(offset(-1)) }], timing);
+      if (animation.startsWith('slide-out')) incoming.animate([{ translate: t(offset(PARALLAX)) }, { translate: '0px 0px' }], timing);
+    } else {
+      // Move in, Slide in and Push: the new screen enters on top.
+      run = incoming.animate([{ translate: t(offset(1)) }, { translate: '0px 0px' }], timing);
+      if (animation.startsWith('push')) old.animate([{ translate: '0px 0px' }, { translate: t(offset(-1)) }], timing);
+      else if (animation.startsWith('slide')) old.animate([{ translate: '0px 0px' }, { translate: t(offset(-PARALLAX)) }], timing);
+    }
+    run.onfinish = run.oncancel = () => { old.remove(); incoming.style.zIndex = ''; };
+  }
+
   function renderFrame(frameId, animation, easing, duration) {
     const frame = getNode(frameId);
     if (!frame || !page.nodes[frameId]) return;
     clearDelayTimers();
     currentFrameId = frameId;
     overlays.length = 0;
+    const outgoing = takeOutgoingFrame();
     screen.innerHTML = '';
 
     const frameElement = document.createElement('div');
-    const animClass = animation && animation !== 'instant' ? ' transition-' + animation : '';
-    frameElement.className = 'prototype-frame' + animClass;
+    frameElement.className = 'prototype-frame';
     frameElement.style.width = Math.max(1, frame.transform.width || 1) + 'px';
     frameElement.style.height = Math.max(1, frame.transform.height || 1) + 'px';
     frameElement.style.background = fillStyle(frame);
@@ -483,10 +648,6 @@ const PROTOTYPE_RUNTIME_SCRIPT = String.raw`
     frameElement.style.color = '#f8fafc';
     frameElement.style.transformOrigin = 'top center';
     frameElement.dataset.frameId = frame.id;
-
-    // Apply animation duration & easing if provided
-    if (duration) frameElement.style.animationDuration = duration + 'ms';
-    if (easing) frameElement.style.animationTimingFunction = easing;
 
     for (const childId of frame.childIds || []) mountNode(page.nodes[childId], frameElement, frame.id);
     screen.appendChild(frameElement);
@@ -521,6 +682,7 @@ const PROTOTYPE_RUNTIME_SCRIPT = String.raw`
     });
 
     fitFrame(frameElement);
+    playTransition(outgoing, frameElement, animation, easing, duration);
     logEvent('navigate', frame.name, 'Screen mounted (' + (animation || 'instant') + ')');
     updateDynamicBindings();
   }
@@ -607,6 +769,38 @@ const PROTOTYPE_RUNTIME_SCRIPT = String.raw`
     logEvent('close_overlay', 'Overlay', 'Overlay dismissed');
   }
 
+  // Back replays the transition that led here, in reverse.
+  function goBackScreen() {
+    const previous = history.pop();
+    if (!previous) return;
+    renderFrame(previous.id, REVERSE[previous.animation] || previous.animation, previous.easing, previous.duration);
+    // Going back returns to where the screen was scrolled.
+    if (previous.scroll) restoreScroll(previous.scroll);
+  }
+
+  // Scroll offsets of the current screen, keyed by layer name path.
+  function captureScroll() {
+    const frameEl = screen.querySelector(':scope > .prototype-frame:not([data-outgoing])');
+    const out = { screen: { top: screen.scrollTop, left: screen.scrollLeft }, layers: {} };
+    if (!frameEl) return out;
+    layerMap(frameEl).forEach((el, key) => {
+      if (el.scrollTop || el.scrollLeft) out.layers[key] = { top: el.scrollTop, left: el.scrollLeft };
+    });
+    return out;
+  }
+
+  function restoreScroll(saved) {
+    const frameEl = screen.querySelector(':scope > .prototype-frame:not([data-outgoing])');
+    screen.scrollTop = saved.screen?.top || 0;
+    screen.scrollLeft = saved.screen?.left || 0;
+    if (!frameEl) return;
+    const layers = layerMap(frameEl);
+    for (const [key, pos] of Object.entries(saved.layers || {})) {
+      const el = layers.get(key);
+      if (el) { el.scrollTop = pos.top; el.scrollLeft = pos.left; }
+    }
+  }
+
   function runInteraction(interaction, sourceNode = null) {
     if (!interaction) return;
 
@@ -634,8 +828,21 @@ const PROTOTYPE_RUNTIME_SCRIPT = String.raw`
     if (action === 'navigate' || action === 'navigate_to') {
       const target = interaction.targetId || interaction.destinationFrameId;
       if (!getNode(target)) return;
-      history.push(currentFrameId);
-      renderFrame(target, interaction.animation || interaction.transition, interaction.easing, interaction.duration || interaction.durationMs);
+      const animation = interaction.animation || interaction.transition;
+      let easing = interaction.easing;
+      if (easing === 'custom' && Array.isArray(interaction.easingCurve) && interaction.easingCurve.length === 4) {
+        easing = 'cubic-bezier(' + interaction.easingCurve.map(Number).join(', ') + ')';
+      } else if (easing === 'spring') {
+        const index = (sourceNode?.interactions || []).indexOf(interaction);
+        const key = sourceNode && springs.byInteraction[sourceNode.id]?.[index];
+        easing = key ? 'spring:' + key : 'gentle';
+      }
+      const duration = interaction.duration || interaction.durationMs;
+      const scroll = captureScroll();
+      history.push({ id: currentFrameId, animation, easing, duration, scroll });
+      renderFrame(target, animation, easing, duration);
+      // "Preserve scroll position": layers with the same name keep their scroll offset.
+      if (interaction.preserveScroll) restoreScroll(scroll);
     } else if (action === 'overlay' || action === 'open_overlay') {
       const target = interaction.targetId || interaction.overlayFrameId || interaction.destinationFrameId;
       if (!getNode(target)) return;
@@ -647,8 +854,7 @@ const PROTOTYPE_RUNTIME_SCRIPT = String.raw`
     } else if (action === 'close_overlay' || action === 'close') {
       closeOverlay();
     } else if (action === 'back') {
-      const previous = history.pop();
-      if (previous) renderFrame(previous, interaction.animation || 'dissolve');
+      goBackScreen();
       logEvent('back', sourceNode?.name, 'Navigated back');
     } else if (action === 'scroll_to') {
       const target = screen.querySelector('[data-node-id="' + interaction.targetId + '"]');
@@ -763,7 +969,7 @@ const PROTOTYPE_RUNTIME_SCRIPT = String.raw`
       bezel.style.boxShadow = 'none';
       if (dynamicIsland) dynamicIsland.style.display = 'none';
     }
-    const cur = screen.querySelector('.prototype-frame');
+    const cur = screen.querySelector(':scope > .prototype-frame:not([data-outgoing])');
     if (cur) fitFrame(cur);
   }
 
@@ -791,15 +997,14 @@ const PROTOTYPE_RUNTIME_SCRIPT = String.raw`
   if (scaleSelect) {
     scaleSelect.addEventListener('change', (e) => {
       activeScaleMode = e.target.value;
-      const cur = screen.querySelector('.prototype-frame');
+      const cur = screen.querySelector(':scope > .prototype-frame:not([data-outgoing])');
       if (cur) fitFrame(cur);
     });
   }
 
   if (btnPrev) {
     btnPrev.addEventListener('click', () => {
-      const prev = history.pop();
-      if (prev) renderFrame(prev, 'slide-left');
+      goBackScreen();
     });
   }
 
@@ -808,7 +1013,7 @@ const PROTOTYPE_RUNTIME_SCRIPT = String.raw`
       const frames = getFrames();
       const idx = frames.findIndex(f => f.id === currentFrameId);
       if (idx !== -1 && idx < frames.length - 1) {
-        history.push(currentFrameId);
+        history.push({ id: currentFrameId, animation: 'slide-left' });
         renderFrame(frames[idx + 1].id, 'slide-left');
       }
     });
@@ -872,7 +1077,7 @@ const PROTOTYPE_RUNTIME_SCRIPT = String.raw`
     } else if (e.key === 'z' || e.key === 'Z') {
       activeScaleMode = activeScaleMode === 'fit' ? '100' : 'fit';
       if (scaleSelect) scaleSelect.value = activeScaleMode;
-      const cur = screen.querySelector('.prototype-frame');
+      const cur = screen.querySelector(':scope > .prototype-frame:not([data-outgoing])');
       if (cur) fitFrame(cur);
     } else if (e.key === 'Escape') {
       if (overlays.length > 0) closeOverlay();
@@ -903,7 +1108,7 @@ const PROTOTYPE_RUNTIME_SCRIPT = String.raw`
 
   document.getElementById('btnRestart')?.addEventListener('click', restart);
   window.addEventListener('resize', () => {
-    const frame = screen.querySelector('.prototype-frame');
+    const frame = screen.querySelector(':scope > .prototype-frame:not([data-outgoing])');
     if (frame) fitFrame(frame);
   });
 
@@ -1856,7 +2061,7 @@ export class PrototypeEngine {
   }
 
   generatePrototypeHtml() {
-    const page = this.doc.pages?.[0];
+    const page = this.doc.pages?.find(p => p.nodes?.[this.currentFrameId]) || this.doc.pages?.[0];
     if (!page) return '<div>No active design document found.</div>';
 
     const prototypePages = (this.doc.pages || []).map(sourcePage => {
@@ -1867,7 +2072,14 @@ export class PrototypeEngine {
           computeWorldBounds(sourcePage, nodeId, boundsCache)
         ])
       );
-      return { ...sourcePage, prototypeBounds };
+      // Vector outlines in each layer's own box, for the player's inline SVG.
+      const prototypePaths = Object.fromEntries(
+        Object.values(sourcePage.nodes || {}).filter(isVectorNode).map(node => [
+          node.id,
+          serializePath(nodePathSegments(node, { x: 0, y: 0, width: node.transform?.width || 0, height: node.transform?.height || 0 }))
+        ])
+      );
+      return { ...sourcePage, prototypeBounds, prototypePaths };
     });
     const frames = (page.rootIds || [])
       .map(rid => page.nodes[rid])
@@ -1881,6 +2093,7 @@ export class PrototypeEngine {
       components: this.doc.components || [],
       variables: this.doc.variables || [],
       tokens: this.doc.tokens || [],
+      springs: collectSpringEasings(this.doc),
       initialFrameId
     }).replace(/</g, '\\u003c');
 
@@ -2080,56 +2293,6 @@ export class PrototypeEngine {
       from { transform: scale(0.95); opacity: 0; }
       to { transform: scale(1); opacity: 1; }
     }
-    .transition-dissolve {
-      animation: prototypeFade .22s ease-out;
-    }
-    .transition-smart-animate {
-      animation: prototypeSmart .28s cubic-bezier(0.16, 1, 0.3, 1);
-    }
-    .transition-slide-left {
-      animation: prototypeSlideL .24s cubic-bezier(0.16, 1, 0.3, 1);
-    }
-    .transition-slide-right {
-      animation: prototypeSlideR .24s cubic-bezier(0.16, 1, 0.3, 1);
-    }
-    .transition-slide-up {
-      animation: prototypeSlideU .24s cubic-bezier(0.16, 1, 0.3, 1);
-    }
-    .transition-slide-down {
-      animation: prototypeSlideD .24s cubic-bezier(0.16, 1, 0.3, 1);
-    }
-    .transition-push {
-      animation: prototypePush .24s cubic-bezier(0.16, 1, 0.3, 1);
-    }
-    @keyframes prototypeFade {
-      from { opacity: .35; }
-      to { opacity: 1; }
-    }
-    @keyframes prototypeSmart {
-      from { opacity: .6; transform: scale(0.98); }
-      to { opacity: 1; transform: scale(1); }
-    }
-    @keyframes prototypeSlideL {
-      from { opacity: .55; transform: translateX(24px); }
-      to { opacity: 1; transform: translateX(0); }
-    }
-    @keyframes prototypeSlideR {
-      from { opacity: .55; transform: translateX(-24px); }
-      to { opacity: 1; transform: translateX(0); }
-    }
-    @keyframes prototypeSlideU {
-      from { opacity: .55; transform: translateY(24px); }
-      to { opacity: 1; transform: translateY(0); }
-    }
-    @keyframes prototypeSlideD {
-      from { opacity: .55; transform: translateY(-24px); }
-      to { opacity: 1; transform: translateY(0); }
-    }
-    @keyframes prototypePush {
-      from { transform: translateX(30px); }
-      to { transform: translateX(0); }
-    }
-
     /* Live Debugger Drawer */
     .debugger-drawer {
       position: absolute;
@@ -2233,7 +2396,7 @@ export class PrototypeEngine {
     <div id="playerToolbar">
       <div class="tool-group">
         <span style="font-weight: 700; color: #818cf8; font-size: 13px; display: inline-flex; align-items: center; gap: 6px;">
-          <img src="assets/logo-64.png" alt="DesignForge" style="width: 18px; height: 18px; border-radius: 4px; object-fit: contain;" onerror="this.style.display='none'">
+          <img src="${LOGO_URL}" alt="DesignForge" style="width: 18px; height: 18px; border-radius: 4px; object-fit: contain;" onerror="this.style.display='none'">
           DesignForge Prototype
         </span>
         <span id="activeFlowLabel" style="font-size: 11px; color: #94a3b8;">Flow: Main</span>
@@ -2287,6 +2450,8 @@ export class PrototypeEngine {
   <script>
     window.__DFORGE_DOC__ = ${docDataJson};
   </script>
+  <script>const evaluateExprSafe = (${createExpressionRuntime.toString()})().evaluateExpression;</script>
+  <script>const EMBED_KINDS = ${JSON.stringify(EMBED_KINDS)}; const embedHtml = ${embedHtml.toString()}; (${embedPlayerRuntime.toString()})(${JSON.stringify(PLAYER_SCRIPTS)});</script>
   <script>${PROTOTYPE_RUNTIME_SCRIPT}</script>
 </body>
 </html>`;

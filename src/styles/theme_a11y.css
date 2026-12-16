@@ -1,0 +1,390 @@
+/**
+ * Theme and accessibility fixes, loaded after every other stylesheet.
+ *
+ * - Text colours that fell below WCAG AA (4.5:1) in Dark, Light or High
+ *   contrast, measured with a contrast scan of the editor.
+ * - Light-theme surfaces that kept dark-theme colours.
+ * - A visible keyboard focus ring everywhere, and reduced motion.
+ */
+
+/* ---------------------------------------------------------------- tokens */
+
+:root,
+body.theme-axiom-dark,
+body.theme-dark {
+  /* #71717A gave 3.6:1 on panel inputs; these pass 4.5:1 on every dark surface. */
+  --text-muted: #9A9AA3;
+  --text-dim: #8E8E97;
+  --focus-ring: #818CF8;
+  --status-success-text: #4ADE80;
+  --status-warning-text: #FBBF24;
+  --selected-row-bg: rgba(99, 102, 241, 0.28);
+  --selected-row-text: #FFFFFF;
+  --ws-thumb-bg: #1f2430;
+}
+
+body.theme-axiom-light,
+body.theme-light {
+  --text-muted: #4B5563;
+  --text-dim: #586274;
+  --text-secondary: #475569;
+  --focus-ring: #4338CA;
+  --status-success: #15803D;
+  --status-warning: #B45309;
+  --status-danger: #B91C1C;
+  --status-success-text: #166534;
+  --status-warning-text: #92400E;
+  --selected-row-bg: #E0E7FF;
+  --selected-row-text: #1E1B4B;
+  --ws-thumb-bg: #E2E8F0;
+}
+
+body.theme-high-contrast {
+  --focus-ring: #FFFF00;
+  --status-success-text: #4ADE80;
+  --status-warning-text: #FBBF24;
+  --selected-row-bg: #3730A3;
+  --selected-row-text: #FFFFFF;
+  --ws-thumb-bg: #000000;
+}
+
+/* ------------------------------------------------------- focus & motion */
+
+:where(button, a, input, select, textarea, [role="button"], [role="tab"], [tabindex]):focus-visible {
+  outline: 2px solid var(--focus-ring) !important;
+  outline-offset: 2px !important;
+}
+.prop-field .prop-input:focus-visible,
+.comment-composer textarea:focus-visible {
+  outline-offset: 0 !important;
+}
+.prop-field:focus-within {
+  border-color: var(--focus-ring);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ------------------------------------------------- shared contrast fixes */
+
+.editor-doc-tab-close,
+.btn-new-tab {
+  color: var(--text-muted);
+}
+.editor-doc-tab-close:hover,
+.btn-new-tab:hover {
+  color: var(--text-main);
+}
+
+.collab-avatar-pill {
+  background-color: #2563EB;
+}
+
+/* White text on the indigo "active" pill needs the darker action colour. */
+
+.sync-indicator {
+  color: var(--status-success-text);
+}
+#statusIssuesCount {
+  color: var(--status-warning-text) !important;
+}
+
+/* Selected layer row: readable in every theme. */
+.layer-item.selected,
+.layer-tree-item.selected {
+  background-color: var(--selected-row-bg) !important;
+  color: var(--selected-row-text) !important;
+}
+.layer-item.selected .layer-name,
+.layer-tree-item.selected .layer-name {
+  color: var(--selected-row-text) !important;
+}
+
+/* --------------------------------------------------------- light theme */
+
+/* Inputs inside a field box are transparent: the box is the input. */
+body.theme-axiom-light .prop-field .prop-input,
+body.theme-axiom-light .prop-field .prop-select,
+body.theme-light .prop-field .prop-input,
+body.theme-light .prop-field .prop-select {
+  background-color: transparent !important;
+  border-color: transparent !important;
+}
+body.theme-axiom-light .prop-field,
+body.theme-light .prop-field {
+  background: #FFFFFF;
+  border-color: #CBD5E1;
+}
+
+body.theme-axiom-light .canvas-ruler,
+body.theme-light .canvas-ruler {
+  background: rgba(255, 255, 255, 0.94);
+  border-color: rgba(15, 23, 42, 0.12);
+}
+
+/* Header actions: full-strength colours instead of tinted ones. */
+body.theme-axiom-light #btnTopShare,
+body.theme-light #btnTopShare {
+  background: var(--brand-action) !important;
+  color: #FFFFFF !important;
+  border-color: color-mix(in srgb, var(--brand-action) 85%, black) !important;
+}
+body.theme-axiom-light .btn-play-header,
+body.theme-light .btn-play-header {
+  color: #075985;
+  background: #E0F2FE;
+  border-color: #7DD3FC;
+}
+body.theme-axiom-light .btn-play-header:hover,
+body.theme-light .btn-play-header:hover {
+  background: #BAE6FD;
+}
+body.theme-axiom-light .cmd-k-badge,
+body.theme-light .cmd-k-badge {
+  color: color-mix(in srgb, var(--brand-action) 85%, black);
+}
+body.theme-axiom-light .collab-avatar-pill,
+body.theme-light .collab-avatar-pill {
+  border-color: #FFFFFF;
+}
+
+/* Comment popover and panel use the light menu surface. */
+body.theme-axiom-light .comment-popup,
+body.theme-axiom-light .comments-panel,
+body.theme-light .comment-popup,
+body.theme-light .comments-panel {
+  background: #FFFFFF;
+  border-color: #E2E8F0;
+}
+
+/* ------------------------------------------------------ high contrast */
+
+body.theme-high-contrast .layer-item,
+body.theme-high-contrast .prop-field,
+body.theme-high-contrast .comment-popup,
+body.theme-high-contrast .comments-panel {
+  border-color: #A1A1AA;
+}
+body.theme-high-contrast #btnTopShare {
+  background: #000000 !important;
+  color: #FFFFFF !important;
+  border: 1px solid #FFFFFF !important;
+}
+body.theme-high-contrast .btn-play-header {
+  color: #7DD3FC;
+  border-color: #7DD3FC;
+}
+
+/* ------------------------------------------- compact header (≤ 1200px) */
+
+/* The File/Edit/View menus collapse into the "More" menu on narrow
+   windows; keep the "Menu" heading there readable. */
+.top-action-menu-heading {
+  color: var(--text-muted);
+}
+
+/* Collaborator colours vary; a dark wash keeps white initials readable. */
+.collab-avatar-pill {
+  background-image: linear-gradient(rgba(0, 0, 0, 0.28), rgba(0, 0, 0, 0.28)) !important;
+}
+
+body.theme-axiom-dark .cmd-k-badge,
+body.theme-dark .cmd-k-badge,
+:root .cmd-k-badge {
+  color: var(--brand-accent-soft, var(--brand-accent-soft));
+}
+
+/* Accent text colours used by inline styles in index.html and app.js. */
+:root,
+body.theme-axiom-dark,
+body.theme-dark {
+  --info-text: #38BDF8;
+  --purple-text: #C084FC;
+  --danger-text: #F87171;
+}
+body.theme-axiom-light,
+body.theme-light {
+  --info-text: #0369A1;
+  --purple-text: #7E22CE;
+  --danger-text: #B91C1C;
+  --brand-accent-soft: #4338CA;
+}
+body.theme-high-contrast {
+  --info-text: #7DD3FC;
+  --purple-text: #D8B4FE;
+  --danger-text: #FCA5A5;
+}
+
+/* Text on solid indigo buttons: the darker action shade passes 4.5:1. */
+.btn-primary,
+.inspect-tab-btn.active {
+  background-color: var(--brand-action);
+}
+
+/* Cyan/amber text chips: per-theme text colours. */
+.token-chip-badge,
+.proto-submode-btn.active,
+.box-model-content {
+  color: var(--info-text);
+}
+.box-model-rect > span,
+.box-model-rect span[style*="f59e0b"] {
+  color: var(--status-warning-text) !important;
+}
+body.theme-axiom-light .inspect-code-container,
+body.theme-light .inspect-code-container {
+  background: #F8FAFC;
+}
+body.theme-axiom-light #inspectCodeOutput,
+body.theme-light #inspectCodeOutput {
+  color: #0F172A;
+}
+
+/* Muted text inside the selected comment row. */
+.comments-list-item.is-active time,
+.comments-list-item.is-active .comments-list-foot {
+  color: inherit;
+  opacity: 0.85;
+}
+
+.inspect-tab-btn.active {
+  color: #FFFFFF;
+}
+body.theme-high-contrast {
+  --brand-action: #4338CA;
+}
+body.theme-axiom-light .inspect-box-model,
+body.theme-light .inspect-box-model {
+  background: #F8FAFC;
+}
+body.theme-axiom-light .box-model-rect,
+body.theme-light .box-model-rect {
+  background: #FFFBEB;
+  border-color: #D97706;
+}
+body.theme-axiom-light .box-model-content,
+body.theme-light .box-model-content {
+  background: #F0F9FF;
+  border-color: #0284C7;
+}
+
+/* Frame presets docked over the inspector instead of floating on the canvas. */
+
+/* Version history panel */
+.version-panel {
+  position: fixed;
+  top: 56px;
+  right: 12px;
+  bottom: 40px;
+  width: 340px;
+  display: flex;
+  flex-direction: column;
+  background: var(--menu-bg);
+  color: var(--text-main);
+  border: 1px solid var(--menu-border);
+  border-radius: var(--radius-lg, 12px);
+  box-shadow: var(--menu-shadow);
+  z-index: 9000;
+  overflow: hidden;
+}
+.version-panel[hidden] { display: none; }
+.version-panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 10px 10px 16px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.version-panel-header h2 { margin: 0; font-size: 13px; font-weight: 600; }
+.version-save { padding: 12px 16px; border-bottom: 1px solid var(--border-subtle); }
+.version-save label { display: block; font-size: 12px; color: var(--text-muted); margin-bottom: 6px; }
+.version-save-row { display: flex; gap: 8px; }
+.version-save-row input {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 10px;
+  font: 13px var(--font-family);
+  color: var(--text-main);
+  background: var(--bg-input);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+}
+.version-save-row .btn-primary { padding: 6px 14px; border-radius: var(--radius-md); }
+.version-list { list-style: none; margin: 0; padding: 8px 0; overflow-y: auto; flex: 1; }
+.version-item {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 8px 12px 8px 16px;
+}
+.version-item:hover { background: var(--bg-hover); }
+.version-item::before {
+  content: '';
+  position: absolute;
+  left: 21px;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: var(--border-strong);
+}
+.version-item:first-child::before { top: 16px; }
+.version-item:last-child::before { bottom: calc(100% - 16px); }
+.version-dot {
+  position: relative;
+  z-index: 1;
+  flex: 0 0 auto;
+  width: 11px;
+  height: 11px;
+  margin-top: 3px;
+  border-radius: 50%;
+  background: var(--menu-bg);
+  border: 2px solid var(--brand-accent);
+}
+.version-item.is-current .version-dot { background: var(--brand-accent); }
+.version-item.is-auto .version-dot { border-color: var(--text-muted); }
+.version-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.version-text strong { font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
+.version-item.is-auto .version-text strong { font-weight: 500; color: var(--text-muted); }
+.version-text span { font-size: 11px; color: var(--text-muted); }
+.version-actions { display: flex; align-items: center; gap: 2px; opacity: 0; }
+.version-item:hover .version-actions,
+.version-item:focus-within .version-actions { opacity: 1; }
+.version-empty { margin: 0; padding: 12px 16px 16px; font-size: 12px; color: var(--text-muted); }
+
+/* Command palette follows the theme. */
+
+/* Solid buttons: white text needs at least 4.5:1. */
+.mcp-btn-primary {
+  background: #0369A1;
+}
+.mcp-btn-primary:hover {
+  background: #075985;
+}
+.ds-action-btn.ai {
+  background: linear-gradient(135deg, #6D28D9 0%, var(--brand-action) 100%);
+}
+/* Accent colours are also used as text: light-theme shades that pass 4.5:1 on white. */
+body.theme-axiom-light,
+body.theme-light {
+  --accent-amber: #B45309;
+  --accent-green: #15803D;
+  --accent-rose: #BE123C;
+}
+
+body.theme-high-contrast {
+  --brand-accent-soft: #C7D2FE;
+}
+body.theme-axiom-light .badge-success,
+body.theme-light .badge-success {
+  background: #DCFCE7;
+  color: #166534;
+}

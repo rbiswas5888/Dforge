@@ -77,13 +77,69 @@ MVP1 - https://designforgeai.netlify.app/
 
 ## 🚀 Running DesignForge AI
 
-Simply open `designforge-ai/index.html` in any modern web browser, or launch a local static HTTP server:
+From the repository root:
 
 ```bash
-# Using Python
-cd designforge-ai
-python3 -m http.server 3000
-
-# Open in browser:
-# http://localhost:3000
+npm install
+npm start      # http://localhost:3001
+npm test
 ```
+
+The `designforge-ai/` folder is an older copy of the app and is not the current version.
+
+## 💾 Saving design files to a folder
+
+The app saves as you work in the browser. To also keep every design file on
+disk, set a folder in `.env.local` and restart:
+
+```bash
+DF_DESIGN_FILES_DIR="/path/to/Local storage"
+```
+
+Each file is written as `<Project>/<File>.dforge`, a few seconds after each
+change. When the app opens, it reads the folder back: files that are newer there
+(or new, such as a `.dforge` you copied in) appear in the workspace. A file open
+in the editor is never replaced. Files deleted in the app move to `.deleted/`.
+Settings shows **Saved to Local storage** when the folder is in use. On a shared
+server, each signed-in person gets `users/<id>/` inside the folder.
+
+## 🤖 Connecting AI
+
+Every AI request goes through the server (`/api/ai/*` and `/api/llm/*`). Keys
+never reach the browser. People connect in **Settings › Security & AI**, in one of
+three ways that need no key to copy, or by pasting a key:
+
+| Way | How it works | Server setup |
+| --- | --- | --- |
+| **OpenRouter** | "Connect OpenRouter" runs OAuth with PKCE; the key it returns is saved encrypted for that person. One account reaches most models. | none |
+| **Ollama** | Free, on the person's computer. Found automatically when `http://localhost:11434` answers within 1.5 s. | `OLLAMA_URL` if it runs elsewhere |
+| **Built-in** | The server's own keys (`ANTHROPIC_API_KEY` and so on), capped at `BUILTIN_DAILY_LIMIT_USD` per person per UTC day (default $1; `0` turns them off). | keys in `.env.local` |
+| **Paste a key** | Cleaned (spaces, quotes, `Bearer`, `NAME=`, invisible characters; each fix is listed), checked against the provider's key prefix, tested by listing models, then saved with AES-256-GCM. | `APP_SECRET` |
+
+The order for each request: the person's own key, then the built-in key, else a
+"Connect an account" message. Provider errors (bad key, no credit, unknown
+model, rate limit, provider down, server not running) come back as plain
+sentences with a link to fix them.
+
+**Sign-in.** Keys belong to a person. On a shared server, set an OpenID Connect
+provider (`DF_OIDC_ISSUER`, `DF_OIDC_CLIENT_ID`, and `APP_URL`; register
+`APP_URL/api/auth/callback`). Without one, only the person at the computer
+running the server (localhost) can connect, as the single user "This computer".
+
+**Storage.** Encrypted keys and usage go to `.collab-data/ai-store.json`
+(`DF_AI_STORE=file`, the default) or SQLite (`DF_AI_STORE=sqlite`, Node 22.5+).
+You can also keep an encrypted copy in a Google Drive folder: set
+`DF_AI_STORE_DRIVE_FOLDER` (the folder's link or id) and
+`GOOGLE_SERVICE_ACCOUNT_FILE`, then share the folder with the service account's
+e-mail as Editor. A new or empty server restores from that copy.
+
+**Models, tokens and cost.** Model lists are loaded live from each provider
+(`GET /api/ai/models`); only `DEFAULT_MODEL` and each provider's default are
+named in code. `POST /api/ai/tokens` counts tokens **exactly** (the provider's
+count endpoint), with a **tokenizer** (o200k_base for OpenAI-style models) or as
+an **estimate**, and prices them from OpenRouter's price list (cached 6 hours;
+override in `config/ai-prices.json`). The AI panel shows a live meter, the cost
+of each reply and a running total; Settings has a calculator that compares
+models.
+
+All settings are in [`.env.example`](.env.example).

@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>DesignForge AI — Mobile Live Preview & Usability Player</title>
+  <link rel="icon" type="image/png" sizes="32x32" href="./assets/favicon-32-CvY2grrQ.png">
+  <link rel="icon" type="image/png" sizes="64x64" href="./assets/logo-64-BeNiFbGl.png">
+  <link rel="apple-touch-icon" sizes="192x192" href="./assets/logo-192-Dnb4hs5d.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>:root{--bg-app:#080b12;--bg-surface:#101623;--bg-card:#182234;--border-color:#24324a;--text-main:#f1f5f9;--text-muted:#94a3b8;--accent:#38bdf8;--accent-hover:#0ea5e9;--success:#10b981;--warning:#f59e0b;--danger:#ef4444;--font-sans:"Inter", -apple-system, BlinkMacSystemFont, sans-serif;--font-mono:"JetBrains Mono", monospace}*{box-sizing:border-box;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;margin:0;padding:0}body{background-color:var(--bg-app);color:var(--text-main);font-family:var(--font-sans);flex-direction:column;min-height:100vh;display:flex;overflow:hidden}.preview-header{background:var(--bg-surface);border-bottom:1px solid var(--border-color);z-index:100;flex-shrink:0;justify-content:space-between;align-items:center;height:52px;padding:0 16px;display:flex}.brand-section{align-items:center;gap:12px;display:flex}.logo-badge{color:var(--text-main);letter-spacing:-.02em;align-items:center;gap:6px;font-size:15px;font-weight:800;display:inline-flex}.logo-badge span{color:var(--accent)}.status-pill{color:var(--success);background:#10b9811f;border:1px solid #10b98140;border-radius:999px;align-items:center;gap:6px;padding:3px 8px;font-size:11px;font-weight:600;display:inline-flex}.status-dot{background:var(--success);width:7px;height:7px;box-shadow:0 0 8px var(--success);border-radius:50%}.status-pill.stale{color:var(--warning);background:#f59e0b1f;border-color:#f59e0b40}.status-pill.stale .status-dot{background:var(--warning);box-shadow:0 0 8px var(--warning)}.status-pill.offline{color:var(--danger);background:#ef44441f;border-color:#ef444440}.status-pill.offline .status-dot{background:var(--danger);box-shadow:0 0 8px var(--danger)}.toolbar-actions{align-items:center;gap:8px;display:flex}.control-select,.btn-action{background:var(--bg-card);border:1px solid var(--border-color);color:var(--text-main);cursor:pointer;border-radius:6px;align-items:center;gap:6px;padding:6px 12px;font-family:inherit;font-size:12px;font-weight:500;transition:all .15s;display:inline-flex}.control-select:focus,.btn-action:hover{border-color:var(--accent);outline:none}.btn-action.active{border-color:var(--accent);color:var(--accent);background:#38bdf826}.preview-stage{background:radial-gradient(circle,#111827 0%,#06090e 100%);flex:1;justify-content:center;align-items:center;padding:24px;display:flex;position:relative;overflow:auto}.device-shell{background:#000;border:12px solid #282f3d;border-radius:48px;flex-direction:column;transition:width .3s cubic-bezier(.16,1,.3,1),height .3s cubic-bezier(.16,1,.3,1);display:flex;position:relative;overflow:hidden;box-shadow:0 25px 60px -15px #000c,0 0 0 2px #ffffff14}.device-shell.native-mode{box-shadow:none!important;border:none!important;border-radius:0!important;width:100vw!important;height:100vh!important}.device-notch{z-index:50;pointer-events:none;background:#000;border-radius:20px;justify-content:space-between;align-items:center;width:110px;height:28px;padding:0 12px;display:flex;position:absolute;top:10px;left:50%;transform:translate(-50%)}.notch-camera{background:#0f172a;border:1px solid #1e293b;border-radius:50%;width:10px;height:10px}.notch-sensor{background:#020617;border-radius:50%;width:7px;height:7px}.screen-viewport{touch-action:pan-y pinch-zoom;background:#0b0f19;flex:1;position:relative;overflow:hidden auto}.screen-content{width:100%;min-height:100%;position:relative}.tap-ripple{pointer-events:none;z-index:999;background:#38bdf866;border-radius:50%;width:44px;height:44px;animation:.45s ease-out forwards ripple;position:absolute;transform:translate(-50%,-50%)scale(0)}@keyframes ripple{0%{opacity:1;transform:translate(-50%,-50%)scale(.2)}to{opacity:0;transform:translate(-50%,-50%)scale(1.6)}}.modal-overlay{-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);z-index:1000;opacity:0;pointer-events:none;background:#000000b3;justify-content:center;align-items:center;transition:opacity .2s;display:flex;position:fixed;inset:0}.modal-overlay.open{opacity:1;pointer-events:auto}.modal-card{background:var(--bg-surface);border:1px solid var(--border-color);border-radius:14px;width:90%;max-width:460px;padding:24px;box-shadow:0 20px 40px #00000080}.modal-title{margin-bottom:8px;font-size:17px;font-weight:700}.modal-desc{color:var(--text-muted);margin-bottom:20px;font-size:13px;line-height:1.5}.qr-container{background:#fff;border-radius:12px;justify-content:center;align-items:center;margin-bottom:16px;padding:16px;display:flex}.modal-actions{justify-content:flex-end;gap:10px;display:flex}.btn-primary{background:var(--accent);color:#030712;cursor:pointer;border:none;border-radius:6px;padding:8px 16px;font-weight:600}.btn-primary:hover{background:var(--accent-hover)}.btn-secondary{background:var(--bg-card);color:var(--text-main);border:1px solid var(--border-color);cursor:pointer;border-radius:6px;padding:8px 16px}.consent-banner{background:var(--bg-surface);border:1px solid var(--accent);z-index:500;border-radius:12px;align-items:center;gap:16px;padding:12px 20px;font-size:13px;display:none;position:fixed;bottom:20px;left:50%;transform:translate(-50%);box-shadow:0 10px 30px #00000080}.consent-banner.show{display:flex}.prototype-overlay-backdrop{z-index:100;background:#00000080;justify-content:center;align-items:center;display:flex;position:absolute;inset:0}</style>
+  <script type="module" crossorigin src="./assets/preview-DK2mrNWE.js"></script>
+  <link rel="modulepreload" crossorigin href="./assets/prototype-DDXCSd1Q.js">
+</head>
+<body>
+
+  <!-- Top Toolbar -->
+  <header class="preview-header">
+    <div class="brand-section">
+      <div class="logo-badge">
+        <img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAAAAXNSR0IArs4c6QAAAERlWElmTU0AKgAAAAgAAYdpAAQAAAABAAAAGgAAAAAAA6ABAAMAAAABAAEAAKACAAQAAAABAAAAQKADAAQAAAABAAAAQAAAAABGUUKwAAANpklEQVR4Ae1aaaydRRl+Z77lnHvuub3cliWtUAuUUFEbTBMFiYL8QQSjMdEASoJKQIw1LD+Iy4/+kxiXECoEFBNERKiiYqRgZLOmRgqBFsoipZIi3Vt613O+ZWZ8nvc750LTaM89rfw6Q+fOfNvMPM+7zhxEBmXAwICBAQMDBgYMDBgYMDBgYMDAgIEBA+8yA0HEvMtTHjJdzwtY+mqotfPyRh/ZM0wWQigxVu6NcVbEi1iHfwW6Oe47ACvEuAxtbsXlXlxbDJ+5lkjAe5EEGWq6MLzYm+TEVPLImnzKB5/hncK0Mf4+vLfVl/Y5X8jGiSvN/kNWfxRu9EzA4s3hDOf9Zm+tGAAQEGBQlQhXXQO03idArQBD0FrRL3lNgG08n0F/Ci+2JqXWbEnzzIZEy8Yk4zt8hrH1uxnoSR7eMJk8Ykt3+/iN6dNHAffsED0TcOLz2XLfjp4GsBjgg4HUCVJBk4AO6C4pSgDAhy4BeA6NCD7HlFkwrg1pT7eMm5wUN/6WhIl9MnxqKo2LPihlrRnKaWcgebAWoE2RMWh8K7RBxl3DYlftWWV2zqI4gg70t8cymYYAANIBJZCiQFowB+n2La7Zp3QDVb3zDt/Td2AGeB8VJpOVAEYxezHUqjSR6Y07Zfy2tWL2HjAGRkItk9LA3Lz3LefR1oLYq6da4a/Na4vz8fSIS88EmMk8GICn+rMlKKutEUOgBM6K+5R6F7xed56RPIKXzOMdBw0CQkf1YcFSajXJt0/I1N1/FDvdgnlZaExlCjQ1aFUIrRJEmNNyFz1YvzL7UvVt/397JiBtprux+AmTG2MpdQWPidl2qoJVgNU9XnuAp93TREgcyAm+cJAqwcOOuhWviI1FhhqSv75L8sefBCXGqinB5LTFGAAP3wBtKMJw6ZM708uzS/hpv6VnAl47R/ZA6uvF4xO14wocQar9EyxqlwQFz2uC5sIr8OjTtrWyD0AgAWaAuAKG4B8MSKgPS/uZ50T27A7iES/yKoKoFlATqDRwIeJCWmbxHcnnZs76vxOAlQU4oR+EKV8AnJ0F2AFOVSURXY9PwLzWaME+CSgCAKMCOEgAEAAneA/wcHKYA/9g+1ENDq+U4uUXMCAUgaD5HVvwxbCrUcLhS29HXB79dPSiA2N4MufSswZw5B2XJuuk5b/rHR0UPFdHsrOSJ1AQovf5rPO8cmZcNAQKiRM4Vb8igODxTbeSAJuIxEPi33iTBHpKPHijklcSqAHUGFQDFQom/cB0kX4Ld+dc5kQAR9/+leT70vZfh0T2wlPDS6GWEbKdqtXrTp/3BM9cYW0O75/D+eXtUvLMSQFtcGhDBgNHFThFhDwQg0mYXIVEigMTcKZwGiRAVb+jQdqHtoBHcBCCKwJ86TXpeRPL5soA9a6vcsItrZOlnV4Gtf54yMzxoaBULewSC0IfzsoVbWkbyGf+sF00kvpFkXGpK3MIDWItAawoqpb9Ei7e8R4r4mg+Iy7xsvP9F0jpoBEATYJIhJoWiao0LEjmTMgTa4uJW/yTY9+cC6C+CXjnJJ+/P0BvRda8qIossoppksj9G4tP+tJcDSmdDdmOlWWI6PyBW0pNA4IpCqQDuO7cAw/B0C9Sq17a8g//5/x9sJYmyIW6oyoBXRLoU1A1rLYdcun2jmaSL598YtFezt9Lgcs98rLmC4bymC33bDowFrnmD4MzVyCSAWQRPIRUQju6oV+BKhlBIHTJlRQQA0Aent+39pV+cmMuteW14JA8EbyaB6YhAbimCbAN6hkRGiVZONPKz8Xd36L2VObsAw436r1PhZNM2fyTjaMvlzCFPC9dyagH9YX0EUpQsVmC8xdP22aFxbD1MBcPZwe3Z08a3f7aGcveu8vSKSrYtwFr2ARcdaYchJVsGNwr/fmHW+M7nx9VAu7e0D4dSv5QZKOzsxnkrxQm1ZmSwupobx5gmPwpASQBFddKCEmwUWQbtXLtimWNu49dvOw5fAu/4pD9VC/qYBoB+DEdTtWKg1roZiM7EzP2bNpHxQQI794N+YeCjdYgrz81zwAeYLhOADaMerp+rtFDAQCY64Xf03V3yUDss2W73DD/uPRqP7TAbp6IX0bWcQF2A/GsFqiwMbBqBdQJgzGXgDetqvj3HHv6K829r8gk13W4clQI+MX61rneRL8SbxaVWcmldSRMFajWRakreJwTwAEiAEATSALMwuEaqh+5wu+3ZfzVGy41b+jCv9GyUQEq8SHMAh90gGuLgdGSTYQJTAI2oUKwpZG9ll7zXSLgZ+vKT0MOd4XCjLkS/ps2TgK4fVVpgwRoMB2gkgDQea6OD0QAA6KfgvemQJL0tZuvN88rePypoxY4HakcIEYFZto9r0GK9pVhekV1IiTBp/W4HMIWpKdyRBpwyyPtC+Hgfg01bwAFlkfTo1fumiycmoKnJoAElTZA4aSIQoMmYL8Dj+/Cfp8XK2++vrbmoFUTRU6WEALp9FBpT8QKhlHR6foAjY984DQ5O2ic/3HRNwGrHwgLCudWS2EakIaP4li39VBU7mtm9zY6N9aKdYIMjfsKvuAxmQt7oRZrrUQ3AfyLh6zTZ5A+VIdsYQwFTemD6sq20CHvmj7yBRBE/auh22Ppm4BJKT6TSnIKUlwfRbFse2VT2PLC+jC+bxeXIVGUirURvHoCNrhObKNNtHP5Ry5fKXEzQ040WUzNvLr6xuHt/3Wt3P8jQ9Jwx5eIFWOpNmBQ6BkuK+BqeBYaCPdi873ckfRU+iYA61oBjDIzcUAe/c2P5KUNj0JAXpJaU5K0jq19KjFqhD2+wTY36JmWm37klyt/h5URSg8FNuBwJkb1Z2TrYNUPKWkCpkagNdg04rQI9jU+nU6sncKBVE+l7zwgmKQ2MzUl96++Tp5d96BESSrN0WOlOW++NJrHSKMxImltSOIkYWzHGukfxKxYcRV9W08ljBcRzAtOgtLuqLcCx0AEjRzJJHQjgIE5JMHQxe4d49tumuhpArzUtwbALM26398m2/75jDTmLZC03gTgYYkgdToDzUWgEYxeHvEuIE572PMO7Gt6LTg1OBnIhjRNUv4AuPuxqjtIwA3SowS0J3HWuO0FeAx6w55K3wS8uvFxqP1aHN6MqsrHSU2Bqwekp6Z3Jnh4Pt0IwHVrdiQ7eloYX0KCcJnEdaBTFeBwuEl1hz4ESJ5mQU2Iof6IFmH8JRCRPoG3ei59E7DxiXtckbekVm9IDEeHpSAZQ8jivggLJQH0CQoenprJvmZsNTiOHkr94n+d54y9BMET5g+QlDgLIyf+s7R3kMAjNDpKt28TXmiNp8MLH+vV/jlc3wTseXOzi2N8jgVpCoBDCS6Pg7IQLAnQZ4jXFRkBh92HJ2Dos1s/jKhxl7W2DoxewVPSNC3MB7FDEWDzfDj5lpS7GEGdMUPzH2o9deE2zt9r6ZsAQjUIc5S0w0GG910RUfqdREAJYHqqKsEHYtNnSdQhZcVVTydbdh+/OHPhiwB4nU2iYwJSGgOSA4GTADo6TMyUMszgB5X9O8RP7IEYE2PqI0XNhNVzkT4X0TcBjPEslYPD4mZlj3uq8soC9jEgg8kKztC8nbdoX+vHfzErxhzipbG0bxvj40Q2bomaIWotsfHQPP4khATI87cRpo8IoQAN84IjDXkbP7pM4xgNp0aY1DZwFpoO4/w8u6/12FnrdVFz+NM3AfToQKfSZZxXyajxU9CUOkGz3yWgCGXSqDvT/KgeegK0J/9oWWnV3BP7MoPKczSmCpo+gkAAp3+pcmA8w/vD86EVCK9JStXbjrzjO9gJzLn0TQB+3YBgaY9ASQKUDIVMqRM17L66iT70NpOycRJtAFFLA1f1LT4xPEGjc6MzpapXfKKlnSORQpWElsO50OAFxn6YIHxhhN1Sds3MA6fNyfYxipa+CaAGIMhhEGDlUMBK0PyrIyv26h4lGSDtooGzCqKj+ahdAxwzRaTStHU4Pb1PWmeJ4GD4hJ9VTrBq8S62EDF+Ycqunbhv8YM6Zx9/+icAGsD0tAO/mrqCjj7DHsF38lf8PlbM+4S4+skVGCUgUqdG8JbgUenkCJJZoxLAPhW8c03Mej9C+geVCtK+Yd89C2/tA/fsJ30TQBtXzYai6wp1SAXNHt0WCQAXmfj6qZKPXVy9BsDImyFxZIxobczKTRNIUDIImuZQtUyjKzJACulJU8zrtpjQXrnj9vkPzyLps9M3AXD1quvq4akILNVfdoAfvlvBnyLZcVfAlEexfKg+QAMx+iBBCQBw7BciAKUWREoGwCsBAA/U0BJYCsOfnwKjP6/Z9vdev7W5U+c8wj99EwAV12/RMli9Azy9P8gxNXGj50gx9imAP6bK1WOky3EdwFHRj5A+RwSvGyaAT6gFMG20wKxugierMIKtSHn+YGx557af1DYfIeaDPu+bgMhED5eh/Bi0NcZJDWVPY8WPuaPG15eKGzk7uBps3iahSt4qZ6cqTcCUdGyCpgER04FOvgOk+AVpEkawHXUTCPlbnL21Yesd88cPWvlRusCi+y9Lly6tzcyMRtbu6ij/SeJP+LbZPnKxleOwI/v3398evLYQP2HtMHL6wrBElnTuvz77PB5ZomPUFkjYvEr/F4zZZ4POgIEBAwMGBgwMGBgwMGBgwMCAgQEDAwYGDBxlBv4DnM9j/MxY9RYAAAAASUVORK5CYII=" alt="DesignForge" style="width: 22px; height: 22px; border-radius: 5px; object-fit: contain; display: inline-block;">
+        DesignForge <span>Live</span>
+      </div>
+      <div class="status-pill" id="syncStatus">
+        <div class="status-dot"></div>
+        <span id="syncStatusText">Connecting...</span>
+      </div>
+    </div>
+
+    <div class="toolbar-actions">
+      <!-- Device Preset -->
+      <select id="deviceSelector" class="control-select" title="Change Device Preset">
+        <option value="iphone_15_pro">iPhone 15 Pro (393 × 852)</option>
+        <option value="iphone_14">iPhone 14 / 13 (390 × 844)</option>
+        <option value="iphone_se">iPhone SE 3rd gen (375 × 667)</option>
+        <option value="pixel_8">Google Pixel 8 (412 × 915)</option>
+        <option value="ipad_mini">iPad Mini (744 × 1133)</option>
+        <option value="native_screen">Native Device / Fullscreen</option>
+      </select>
+
+      <!-- Orientation Toggle -->
+      <button id="orientationBtn" class="btn-action" title="Toggle Portrait / Landscape">
+        🔄 <span id="orientationLabel">Portrait</span>
+      </button>
+
+      <!-- Restart Flow -->
+      <button id="restartBtn" class="btn-action" title="Restart Prototype Flow">
+        ⏮ Restart
+      </button>
+
+      <!-- Usability Recording Toggle -->
+      <button id="usabilityBtn" class="btn-action" title="Toggle Usability Testing Logger">
+        📹 Usability Test
+      </button>
+
+      <!-- Share QR Modal -->
+      <button id="qrBtn" class="btn-action" title="View Mobile QR Code">
+        📱 Scan QR
+      </button>
+    </div>
+  </header>
+
+  <!-- Prototype Canvas Stage -->
+  <main class="preview-stage" id="stage">
+    <div class="device-shell" id="deviceShell" style="width: 393px; height: 852px;">
+      <!-- Dynamic Island Mockup -->
+      <div class="device-notch" id="deviceNotch">
+        <div class="notch-sensor"></div>
+        <div class="notch-camera"></div>
+      </div>
+
+      <!-- Live Screen Viewport -->
+      <div class="screen-viewport" id="viewport">
+        <div class="screen-content" id="screenContent">
+          <!-- Dynamic Document Frame Rendered Here -->
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- Usability Consent Banner -->
+  <div class="consent-banner" id="consentBanner">
+    <span>🔒 <strong>Usability Testing Consent:</strong> Enable anonymous touch & gesture logging? All sensitive inputs (passwords, cards) are strictly redacted.</span>
+    <button class="btn-primary" id="consentAccept">Accept & Record</button>
+    <button class="btn-secondary" id="consentDecline">Decline</button>
+  </div>
+
+  <!-- QR Code Modal -->
+  <div class="modal-overlay" id="qrModal">
+    <div class="modal-card">
+      <h3 class="modal-title">📱 Test on Your Mobile Device</h3>
+      <p class="modal-desc">Scan this QR code with your iPhone or Android camera to open this prototype live in your mobile browser with touch & safe-area gestures.</p>
+      <div class="qr-container" id="qrContainer">
+        <!-- QR SVG will be injected here -->
+      </div>
+      <div style="font-size: 11px; color: var(--text-muted); word-break: break-all; margin-bottom: 16px;" id="qrUrlText"></div>
+      <div class="modal-actions">
+        <button class="btn-secondary" id="copyUrlBtn">Copy Link</button>
+        <button class="btn-primary" id="closeQrBtn">Done</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Runtime Logic Script (ES Module) -->
+</body>
+</html>

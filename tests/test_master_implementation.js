@@ -4,6 +4,7 @@
  * Workflows A through H + Boolean Ops + Learning Center + Dev Mode + Themes
  */
 
+import { useMockProvider } from './helpers/mock_provider.js';
 import assert from 'node:assert';
 import {
   createInitialDocument,
@@ -263,6 +264,7 @@ assert.ok(parsedDesign.ambiguities && parsedDesign.ambiguities.length >= 1, 'Mus
 const docF = createInitialDocument('Workflow F Document');
 const engineF = new CommandEngine(docF);
 const aiF = new AIEngine(engineF);
+useMockProvider(aiF.service);
 
 const planF = await aiF.generateDesignPlan('Create a high performance institutional crypto portfolio dashboard');
 assert.ok(planF.operations.length > 0, 'AI must generate structured operations');

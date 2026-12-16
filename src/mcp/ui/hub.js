@@ -153,26 +153,26 @@ export class McpHubController {
         <div class="mcp-kpi-card">
           <div class="mcp-kpi-label">Recent Executions</div>
           <div class="mcp-kpi-value">${recentLogs.length}</div>
-          <div class="mcp-kpi-sub" style="color: ${failedCount > 0 ? '#f43f5e' : '#10b981'};">${failedCount} failed / denied</div>
+          <div class="mcp-kpi-sub" style="color: ${failedCount > 0 ? 'var(--danger-text)' : 'var(--status-success-text)'};">${failedCount} failed / denied</div>
         </div>
         <div class="mcp-kpi-card">
           <div class="mcp-kpi-label">Pending Approvals</div>
-          <div class="mcp-kpi-value" style="color: ${pendingApprovals.length > 0 ? '#f59e0b' : '#38bdf8'};">${pendingApprovals.length}</div>
+          <div class="mcp-kpi-value" style="color: ${pendingApprovals.length > 0 ? 'var(--status-warning-text)' : 'var(--info-text)'};">${pendingApprovals.length}</div>
           <div class="mcp-kpi-sub">${pendingApprovals.length > 0 ? 'Requires human review' : 'No blocked operations'}</div>
         </div>
       </div>
 
       <div style="margin-top: 24px;">
-        <h4 style="font-size: 13px; font-weight: 700; color: #94a3b8; text-transform: uppercase; margin-bottom: 12px; letter-spacing: 0.5px;">Connected MCP Servers</h4>
+        <h4 style="font-size: 13px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; margin-bottom: 12px; letter-spacing: 0.5px;">Connected MCP Servers</h4>
         <div class="mcp-servers-grid">
           ${servers.map(s => `
             <div class="mcp-server-mini-card">
               <div style="display: flex; align-items: center; justify-content: space-between;">
-                <span style="font-weight: 600; font-size: 13px; color: #f8fafc;">${s.name}</span>
+                <span style="font-weight: 600; font-size: 13px; color: var(--text-main);">${s.name}</span>
                 <span class="mcp-badge ${s.status === 'connected' ? 'badge-success' : 'badge-error'}">${s.status}</span>
               </div>
-              <div style="font-size: 11px; color: #94a3b8; margin: 4px 0 10px 0;">${s.description}</div>
-              <div style="display: flex; align-items: center; justify-content: space-between; font-size: 11px; color: #64748b;">
+              <div style="font-size: 11px; color: var(--text-muted); margin: 4px 0 10px 0;">${s.description}</div>
+              <div style="display: flex; align-items: center; justify-content: space-between; font-size: 11px; color: var(--text-muted);">
                 <span>Transport: ${s.transportType}</span>
                 <span>${s.toolsCount} tools</span>
               </div>
@@ -198,12 +198,12 @@ export class McpHubController {
           <div style="display: flex; align-items: flex-start; justify-content: space-between;">
             <div>
               <div style="display: flex; align-items: center; gap: 8px;">
-                <h3 style="font-size: 15px; font-weight: 700; color: #f8fafc; margin: 0;">${s.name}</h3>
+                <h3 style="font-size: 15px; font-weight: 700; color: var(--text-main); margin: 0;">${s.name}</h3>
                 <span class="mcp-badge ${isConnected ? 'badge-success' : 'badge-error'}">${s.status}</span>
                 <span class="mcp-badge badge-neutral">${s.isLocal ? 'Local' : 'Remote'}</span>
               </div>
-              <p style="font-size: 12px; color: #94a3b8; margin: 6px 0 10px 0;">${s.description}</p>
-              <div style="display: flex; gap: 16px; font-size: 11px; color: #64748b;">
+              <p style="font-size: 12px; color: var(--text-muted); margin: 6px 0 10px 0;">${s.description}</p>
+              <div style="display: flex; gap: 16px; font-size: 11px; color: var(--text-muted);">
                 <span><strong>Transport:</strong> ${s.transportType}</span>
                 <span><strong>Endpoint:</strong> <code>${s.endpoint}</code></span>
                 <span><strong>Tools:</strong> ${s.toolsCount}</span>
@@ -306,7 +306,7 @@ export class McpHubController {
     });
 
     if (filtered.length === 0) {
-      listEl.innerHTML = `<div style="text-align: center; padding: 40px; color: #64748b;">No MCP tools matched your filter criteria.</div>`;
+      listEl.innerHTML = `<div style="text-align: center; padding: 40px; color: var(--text-muted);">No MCP tools matched your filter criteria.</div>`;
       return;
     }
 
@@ -318,13 +318,13 @@ export class McpHubController {
           <div style="display: flex; align-items: flex-start; justify-content: space-between;">
             <div style="flex: 1;">
               <div style="display: flex; align-items: center; gap: 8px;">
-                <code style="font-size: 13px; font-weight: 700; color: #38bdf8;">${def.name}</code>
+                <code style="font-size: 13px; font-weight: 700; color: var(--info-text);">${def.name}</code>
                 <span class="mcp-badge badge-neutral">${def.category || 'General'}</span>
                 <span class="mcp-badge ${isWrite ? 'badge-warning' : 'badge-neutral'}">${isWrite ? 'Write' : 'Read-only'}</span>
                 ${def.requiresApproval ? '<span class="mcp-badge badge-warning">Approval Required</span>' : ''}
               </div>
-              <p style="font-size: 12px; color: #94a3b8; margin: 6px 0 8px 0;">${def.description}</p>
-              <div style="font-size: 11px; color: #64748b;">
+              <p style="font-size: 12px; color: var(--text-muted); margin: 6px 0 8px 0;">${def.description}</p>
+              <div style="font-size: 11px; color: var(--text-muted);">
                 <strong>Server:</strong> ${t.serverName} • <strong>Scope:</strong> <code>${this.security.getRequiredScope(def.name)}</code>
               </div>
             </div>
@@ -376,11 +376,11 @@ export class McpHubController {
         <div style="display: flex; align-items: center; justify-content: space-between;">
           <div>
             <div style="display: flex; align-items: center; gap: 8px;">
-              <span style="font-size: 13px; font-weight: 600; color: #f8fafc;">${r.name}</span>
+              <span style="font-size: 13px; font-weight: 600; color: var(--text-main);">${r.name}</span>
               <span class="mcp-badge badge-neutral">${r.mimeType || 'application/json'}</span>
             </div>
-            <div style="font-size: 11px; color: #38bdf8; margin: 4px 0;"><code>${r.uri}</code></div>
-            <div style="font-size: 11px; color: #64748b;">${r.description || 'No description'} • Server: ${r.serverName}</div>
+            <div style="font-size: 11px; color: var(--info-text); margin: 4px 0;"><code>${r.uri}</code></div>
+            <div style="font-size: 11px; color: var(--text-muted);">${r.description || 'No description'} • Server: ${r.serverName}</div>
           </div>
           <button class="mcp-btn-secondary btn-preview-resource" data-server="${r.serverId}" data-uri="${r.uri}">Inspect Preview <span data-icon="ArrowUpRight" data-icon-size="13"></span></button>
         </div>
@@ -416,11 +416,11 @@ export class McpHubController {
         <div style="display: flex; align-items: flex-start; justify-content: space-between;">
           <div style="flex: 1;">
             <div style="display: flex; align-items: center; gap: 8px;">
-              <h4 style="font-size: 14px; font-weight: 700; color: #f8fafc; margin: 0;">${p.name}</h4>
+              <h4 style="font-size: 14px; font-weight: 700; color: var(--text-main); margin: 0;">${p.name}</h4>
               <span class="mcp-badge badge-neutral">Server: ${p.serverName}</span>
             </div>
-            <p style="font-size: 12px; color: #94a3b8; margin: 6px 0 8px 0;">${p.description}</p>
-            <div style="font-size: 11px; color: #64748b;">
+            <p style="font-size: 12px; color: var(--text-muted); margin: 6px 0 8px 0;">${p.description}</p>
+            <div style="font-size: 11px; color: var(--text-muted);">
               Arguments: ${(p.arguments || []).map(a => `<code>${a.name}${a.required ? '*' : ''}</code>`).join(', ') || 'None'}
             </div>
           </div>
@@ -480,20 +480,20 @@ export class McpHubController {
 
     container.innerHTML = `
       <div style="margin-bottom: 24px;">
-        <h4 style="font-size: 13px; font-weight: 700; color: #f59e0b; text-transform: uppercase; margin-bottom: 12px;">
+        <h4 style="font-size: 13px; font-weight: 700; color: var(--status-warning-text); text-transform: uppercase; margin-bottom: 12px;">
           Pending Human Approvals (${pending.length})
         </h4>
         ${pending.length === 0 ? `
-          <div style="background: rgba(255,255,255,0.02); border: 1px dashed rgba(255,255,255,0.1); border-radius: 8px; padding: 20px; text-align: center; color: #64748b; font-size: 12px;">
+          <div style="background: rgba(255,255,255,0.02); border: 1px dashed rgba(255,255,255,0.1); border-radius: 8px; padding: 20px; text-align: center; color: var(--text-muted); font-size: 12px;">
             No pending human authorizations. Sensitive tool calls will appear here for explicit sign-off.
           </div>
         ` : pending.map(a => `
           <div class="mcp-card" style="border-left: 3px solid #f59e0b;">
             <div style="display: flex; align-items: flex-start; justify-content: space-between;">
               <div>
-                <div style="font-size: 13px; font-weight: 700; color: #f8fafc;">${a.description}</div>
-                <div style="font-size: 11px; color: #94a3b8; margin: 4px 0;">Tool: <code>${a.toolName}</code> • Scope: <code>${a.scope}</code></div>
-                <div style="font-size: 11px; color: #64748b;">Requested at: ${new Date(a.timestamp).toLocaleTimeString()}</div>
+                <div style="font-size: 13px; font-weight: 700; color: var(--text-main);">${a.description}</div>
+                <div style="font-size: 11px; color: var(--text-muted); margin: 4px 0;">Tool: <code>${a.toolName}</code> • Scope: <code>${a.scope}</code></div>
+                <div style="font-size: 11px; color: var(--text-muted);">Requested at: ${new Date(a.timestamp).toLocaleTimeString()}</div>
               </div>
               <div style="display: flex; gap: 8px;">
                 <button class="mcp-btn-secondary btn-deny-approval" data-id="${a.id}" style="color: #f43f5e;">Deny</button>
@@ -505,7 +505,7 @@ export class McpHubController {
       </div>
 
       <div>
-        <h4 style="font-size: 13px; font-weight: 700; color: #94a3b8; text-transform: uppercase; margin-bottom: 12px;">
+        <h4 style="font-size: 13px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; margin-bottom: 12px;">
           Server Scope Grants & Allowlist
         </h4>
         ${servers.map(s => {
@@ -514,14 +514,14 @@ export class McpHubController {
           return `
             <div class="mcp-card">
               <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px;">
-                <span style="font-size: 13px; font-weight: 700; color: #f8fafc;">${s.name} (${s.id})</span>
+                <span style="font-size: 13px; font-weight: 700; color: var(--text-main);">${s.name} (${s.id})</span>
                 <span class="mcp-badge badge-neutral">${granted.length} scopes granted</span>
               </div>
               <div style="display: flex; flex-wrap: wrap; gap: 8px;">
                 ${allScopes.map(sc => {
                   const isGranted = granted.includes(sc);
                   return `
-                    <label style="display: flex; align-items: center; gap: 6px; font-size: 11px; color: #cbd5e1; background: rgba(255,255,255,0.03); padding: 4px 8px; border-radius: 4px; border: 1px solid rgba(255,255,255,0.06);">
+                    <label style="display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--text-secondary); background: rgba(255,255,255,0.03); padding: 4px 8px; border-radius: 4px; border: 1px solid rgba(255,255,255,0.06);">
                       <input type="checkbox" class="toggle-scope" data-server="${s.id}" data-scope="${sc}" ${isGranted ? 'checked' : ''} />
                       <code>${sc}</code>
                     </label>
@@ -591,7 +591,7 @@ export class McpHubController {
         <tbody>
           ${entries.map(e => `
             <tr>
-              <td style="color: #64748b;">${new Date(e.timestamp).toLocaleTimeString()}</td>
+              <td style="color: var(--text-muted);">${new Date(e.timestamp).toLocaleTimeString()}</td>
               <td style="font-weight: 500;">${e.serverId}</td>
               <td><code>${e.toolName}</code></td>
               <td><span class="mcp-badge badge-neutral">${e.scope}</span></td>
@@ -628,7 +628,7 @@ export class McpHubController {
 
     container.innerHTML = `
       <div style="margin-bottom: 24px;">
-        <h4 style="font-size: 13px; font-weight: 700; color: #94a3b8; text-transform: uppercase; margin-bottom: 12px;">
+        <h4 style="font-size: 13px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; margin-bottom: 12px;">
           Available Cross-Server Workflows
         </h4>
         <div style="display: flex; flex-direction: column; gap: 12px;">
@@ -636,9 +636,9 @@ export class McpHubController {
             <div class="mcp-card">
               <div style="display: flex; align-items: flex-start; justify-content: space-between;">
                 <div>
-                  <h4 style="font-size: 14px; font-weight: 700; color: #f8fafc; margin: 0;">${wf.name}</h4>
-                  <p style="font-size: 12px; color: #94a3b8; margin: 6px 0 10px 0;">${wf.description}</p>
-                  <div style="font-size: 11px; color: #38bdf8;">
+                  <h4 style="font-size: 14px; font-weight: 700; color: var(--text-main); margin: 0;">${wf.name}</h4>
+                  <p style="font-size: 12px; color: var(--text-muted); margin: 6px 0 10px 0;">${wf.description}</p>
+                  <div style="font-size: 11px; color: var(--info-text);">
                     <strong>Steps (${wf.steps.length}):</strong> ${wf.steps.map(s => s.name).join(' → ')}
                   </div>
                 </div>
@@ -651,13 +651,13 @@ export class McpHubController {
       </div>
 
       <div>
-        <h4 style="font-size: 13px; font-weight: 700; color: #94a3b8; text-transform: uppercase; margin-bottom: 12px;">
+        <h4 style="font-size: 13px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; margin-bottom: 12px;">
           Recent Execution Runs (${history.length})
         </h4>
         ${history.map(h => `
           <div class="mcp-card" style="padding: 10px 14px;">
             <div style="display: flex; align-items: center; justify-content: space-between; font-size: 12px;">
-              <span style="font-weight: 600; color: #f8fafc;">${h.name}</span>
+              <span style="font-weight: 600; color: var(--text-main);">${h.name}</span>
               <span class="mcp-badge ${h.status === 'completed' ? 'badge-success' : 'badge-error'}">${h.status}</span>
             </div>
           </div>
@@ -671,24 +671,24 @@ export class McpHubController {
         const tracker = document.getElementById(`tracker_${wfId}`);
         if (tracker) {
           tracker.style.display = 'block';
-          tracker.innerHTML = `<div style="font-size: 12px; color: #38bdf8;">Starting workflow execution...</div>`;
+          tracker.innerHTML = `<div style="font-size: 12px; color: var(--info-text);">Starting workflow execution...</div>`;
         }
 
         try {
           const res = await this.orchestrator.executeWorkflow(wfId, {}, (prog) => {
             if (tracker) {
               tracker.innerHTML = `
-                <div style="font-size: 12px; color: #e2e8f0; margin-bottom: 4px;">
+                <div style="font-size: 12px; color: var(--text-main); margin-bottom: 4px;">
                   Step ${prog.stepIndex + 1} of ${prog.totalSteps}: <strong>${prog.stepName}</strong> (${prog.tool})
                 </div>
-                <div style="font-size: 11px; color: ${prog.status === 'completed' ? '#10b981' : '#38bdf8'};">
+                <div style="font-size: 11px; color: ${prog.status === 'completed' ? 'var(--status-success-text)' : 'var(--info-text)'};">
                   Status: ${prog.status.toUpperCase()}
                 </div>
               `;
             }
           });
           if (tracker) {
-            tracker.innerHTML = `<div style="font-size: 12px; color: #10b981; font-weight: 600;"><span data-icon="Check" data-icon-size="13"></span> Workflow Completed Successfully! All design nodes and React components generated.</div>`;
+            tracker.innerHTML = `<div style="font-size: 12px; color: var(--status-success-text); font-weight: 600;"><span data-icon="Check" data-icon-size="13"></span> Workflow Completed Successfully! All design nodes and React components generated.</div>`;
           }
           this.app.renderer.render();
           this.app.updateLayersTree();

@@ -14,10 +14,11 @@ console.log('  ✓ 1. Validating Figma Universal Modal elements in index.html...
 const htmlPath = path.join(rootDir, 'index.html');
 const html = fs.readFileSync(htmlPath, 'utf8');
 
-assert(html.includes('id="figmaPromptModal"'), 'Must have #figmaPromptModal for web Figma prompt dialogs');
+assert(!html.includes('id="figmaPromptModal"'), 'Prompts are MUI dialogs now: the legacy #figmaPromptModal markup must stay removed');
 assert(html.includes('id="figmaAiFloatingBar"'), 'Must have #figmaAiFloatingBar for floating AI prompt bar');
-assert(html.includes('id="figmaToastContainer"'), 'Must have #figmaToastContainer for toast notifications');
-assert(html.includes('id="btnOpenFigmaAiPrompt"'), 'Must have #btnOpenFigmaAiPrompt in command bar');
+assert(!html.includes('id="figmaToastContainer"'), 'Toasts are rendered by the MUI ToastHost, not static markup');
+assert(html.includes('data-tool="ai"'), 'Must have the AI assistant button in the tool dock (⌘J opens the prompt bar)');
+assert(!html.includes('id="btnOpenFigmaAiPrompt"'), 'Duplicate "Prompt AI" entry must stay removed');
 assert(html.includes('figma_modals.css'), 'Must link figma_modals.css');
 
 // 2. Verify figma_modals.css
@@ -26,11 +27,13 @@ const modalCssPath = path.join(rootDir, 'src', 'styles', 'figma_modals.css');
 assert(fs.existsSync(modalCssPath), 'figma_modals.css must exist');
 const modalCss = fs.readFileSync(modalCssPath, 'utf8');
 
-assert(modalCss.includes('.figma-modal-backdrop'), 'Must style .figma-modal-backdrop');
-assert(modalCss.includes('.figma-prompt-dialog'), 'Must style .figma-prompt-dialog');
 assert(modalCss.includes('.figma-ai-floating-bar'), 'Must style .figma-ai-floating-bar');
-assert(modalCss.includes('.figma-toast'), 'Must style .figma-toast');
-assert(modalCss.includes('.figma-preset-chip'), 'Must style preset chips');
+assert(!modalCss.includes('.figma-prompt-dialog') && !modalCss.includes('.figma-toast'), 'Legacy prompt/toast styles must stay removed');
+
+// 2b. Prompt and toast are UI kit overlays (src/ui/kit/overlays.js).
+const overlaysJs = fs.readFileSync(path.join(rootDir, 'src', 'ui', 'kit', 'overlays.js'), 'utf8');
+assert(/presets = \[\]/.test(overlaysJs) && overlaysJs.includes("id: 'df-prompt-input'"), 'promptDialog must support presets and expose #df-prompt-input');
+assert(overlaysJs.includes("'aria-live': 'polite'") && overlaysJs.includes("'figmaToastContainer'"), 'The toast host must be a polite live region');
 
 // 3. Verify Light, Dark & High Contrast theme coverage in designforge.css
 console.log('  ✓ 3. Validating comprehensive multi-theme variables in designforge.css...');
@@ -53,7 +56,9 @@ const rendererCode = fs.readFileSync(rendererPath, 'utf8');
 
 assert(rendererCode.includes('theme-axiom-light') && rendererCode.includes('theme-light'), 'Renderer must detect light mode');
 assert(rendererCode.includes('theme-high-contrast'), 'Renderer must detect high contrast mode');
-assert(rendererCode.includes('ctx.fillStyle = page.background || (isHighContrast ? \'#000000\' : (isLight ? \'#E4E4E7\' : \'#0D0D0F\'));'), 'Canvas background must preserve page overrides and adapt to theme');
+// A colour the user picked is kept; the default page background follows the editor theme.
+assert(rendererCode.includes("const themeCanvas = isHighContrast ? '#000000' : (isLight ? '#F0F0F2' : '#0D0D0F');"), 'Canvas background must adapt to theme');
+assert(rendererCode.includes('!DEFAULT_PAGE_BACKGROUNDS.has(String(page.background).toLowerCase()) ? page.background : themeCanvas'), 'Canvas background must preserve page overrides');
 
 // 5. Verify Controller methods in app.js
 console.log('  ✓ 5. Validating Controller wiring in src/app.js...');

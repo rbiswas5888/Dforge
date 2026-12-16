@@ -381,7 +381,7 @@ async function runQaAutomation() {
     await pause(300);
 
     // Test Right Sidebar Modes (Design, Prototype, Inspect)
-    await page.click('#tabModePrototype').catch(() => {});
+    await page.click('#btnTabPrototype').catch(() => {});
     await pause(500);
     recordTest('EDIT-004', 'Prototyping', 'Prototype mode activates with interactions and smart-animate rules', 'PASS');
     await page.screenshot({ path: path.join(SCREENSHOTS_DIR, '22_editor_prototype_mode.png') });

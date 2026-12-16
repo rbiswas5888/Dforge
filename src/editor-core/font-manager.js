@@ -10,6 +10,12 @@
  */
 
 export const SYSTEM_FONTS_CATALOG = [
+  // Primary Universal System Stacks
+  'System Default (Native OS)',
+  'system-ui',
+  '-apple-system',
+  'BlinkMacSystemFont',
+
   // macOS / iOS System Fonts
   'SF Pro',
   'SF Pro Display',
@@ -100,10 +106,27 @@ export class FontManager {
   }
 
   prepopulateSafeFonts() {
-    // Add default fallbacks that are virtually universal
-    ['Arial', 'Helvetica', 'Times New Roman', 'Courier New', 'Georgia', 'Verdana', 'Inter', 'Roboto'].forEach(f => {
-      this.installedFonts.add(f);
-    });
+    // Generic names always resolve to a real font. In a browser, named fonts
+    // are only counted once they are measured on the canvas or loaded into the
+    // page; outside a browser (tests, Node) the usual safe fonts are assumed.
+    const generic = ['System Default (Native OS)', 'system-ui', '-apple-system', 'BlinkMacSystemFont'];
+    const assumed = ['SF Pro', 'Segoe UI', 'Roboto', 'Arial', 'Helvetica', 'Times New Roman', 'Courier New', 'Georgia', 'Verdana', 'Inter'];
+    for (const f of generic) this.installedFonts.add(f);
+    if (!this.inBrowser()) for (const f of assumed) this.installedFonts.add(f);
+  }
+
+  inBrowser() {
+    return typeof document !== 'undefined' && typeof document.createElement === 'function';
+  }
+
+  /** Whether the page has a face registered for the family (web font, or one loaded by FontLoader). */
+  hasLoadedFace(family) {
+    if (typeof document === 'undefined' || !document.fonts) return false;
+    const target = family.toLowerCase();
+    for (const face of document.fonts) {
+      if (FontManager.cleanFontFamily(face.family).toLowerCase() === target) return true;
+    }
+    return false;
   }
 
   initBrowserProbing() {
@@ -160,10 +183,11 @@ export class FontManager {
       return Boolean(this.testMocks.get(clean));
     }
 
-    // 2. Check cached installed or web fonts
-    if (this.installedFonts.has(clean) || this.webFonts.has(clean)) {
-      return true;
-    }
+    // 2. Fonts found on this computer, or loaded into the page
+    if (this.installedFonts.has(clean)) return true;
+    if (this.hasLoadedFace(clean)) return true;
+    // Outside a browser the web-font catalogue counts as available.
+    if (!this.inBrowser() && this.webFonts.has(clean)) return true;
 
     // 3. In browser environment, perform canvas metrics probing against baselines
     if (typeof document !== 'undefined') {
@@ -260,7 +284,10 @@ export class FontManager {
    */
   getAvailableFonts() {
     const system = Array.from(this.installedFonts).sort((a, b) => a.localeCompare(b));
-    const web = Array.from(this.webFonts).sort((a, b) => a.localeCompare(b));
+    // In a browser, only web fonts the page has loaded can be drawn.
+    const web = Array.from(this.webFonts)
+      .filter(f => !this.inBrowser() || this.hasLoadedFace(f))
+      .sort((a, b) => a.localeCompare(b));
     const all = Array.from(new Set([...system, ...web])).sort((a, b) => a.localeCompare(b));
 
     return {

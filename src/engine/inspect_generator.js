@@ -4,6 +4,11 @@
  * for the selected canvas node conforming to Figma Dev Mode specifications.
  */
 
+import { filtersToCss } from './layer_filters.js';
+
+/** Tailwind arbitrary values cannot contain spaces: rgba(1, 2, 3) → rgba(1,2,3). */
+const tw = v => String(v).replace(/,\s+/g, ',').replace(/\s+/g, '_');
+
 export class InspectCodeGenerator {
   constructor(doc) {
     this.doc = doc;
@@ -93,6 +98,9 @@ export class InspectCodeGenerator {
       lines.push(`opacity: ${opacity};`);
     }
 
+    const filter = filtersToCss(s.filters);
+    if (filter) lines.push(`filter: ${filter};`);
+
     if (node.type === 'text') {
       if (text.fontFamily) lines.push(`font-family: ${text.fontFamily};`);
       if (text.fontSize) lines.push(`font-size: ${text.fontSize}px;`);
@@ -127,7 +135,7 @@ export class InspectCodeGenerator {
     classes.push(`w-[${Math.round(t.width)}px] h-[${Math.round(t.height)}px]`);
 
     if (fill && fill !== 'transparent') {
-      classes.push(`bg-[${fill}]`);
+      classes.push(`bg-[${tw(fill)}]`);
     }
 
     if (typeof radius === 'number' && radius > 0) {
@@ -135,7 +143,7 @@ export class InspectCodeGenerator {
     }
 
     if (stroke && stroke.color) {
-      classes.push(`border border-[${stroke.color}]`);
+      classes.push(`border border-[${tw(stroke.color)}]`);
     }
 
     if (node.type === 'text') {
@@ -143,8 +151,12 @@ export class InspectCodeGenerator {
       if (text.fontWeight >= 700) classes.push('font-bold');
       else if (text.fontWeight >= 600) classes.push('font-semibold');
       else if (text.fontWeight >= 500) classes.push('font-medium');
-      if (text.color) classes.push(`text-[${text.color}]`);
+      if (text.color) classes.push(`text-[${tw(text.color)}]`);
     }
+
+    if (opacity < 1) classes.push(`opacity-[${opacity}]`);
+    const filter = filtersToCss(s.filters);
+    if (filter) classes.push(`[filter:${tw(filter)}]`);
 
     return `className="${classes.join(' ')}"`;
   }

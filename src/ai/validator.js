@@ -3,16 +3,75 @@
  * Strict pre-flight validation preventing document corruption, cyclic hierarchies, and invalid geometries
  */
 
-import { OPERATIONS, ValidationError, RISK_LEVELS, CHECK_STATUS, EXECUTION_STATUS } from './types.js';
+import { OPERATIONS, ValidationError, RISK_LEVELS, CHECK_STATUS, EXECUTION_STATUS, normalizeTokenBindings } from './types.js';
+import { isKnownComponentRef, suggestComponentRefs } from './design_system_context.js';
 
 export class OperationValidator {
   constructor(document = null, activePageId = null) {
     this.doc = document;
     this.activePageId = activePageId || document?.pages?.[0]?.id;
+    this.engine = null;
+    // Returns the current design-system context (see design_system_context.js);
+    // set by the AI service so InsertComponent refs are checked against it.
+    this.designSystemContextProvider = null;
+  }
+
+  /** Validates against the page the user is actually on. */
+  setEngine(engine) {
+    this.engine = engine;
+    if (engine?.doc) this.doc = engine.doc;
   }
 
   getActivePage() {
+    const live = this.engine?.getActivePage?.();
+    if (live) return live;
     return this.doc?.pages?.find(p => p.id === this.activePageId) || this.doc?.pages?.[0] || { nodes: {}, rootIds: [] };
+  }
+
+  // Builds the set of valid design-token ids so tokenBindings/tokenRefs in a
+  // proposed operation can be checked against tokens that actually exist.
+  getTokenIds() {
+    const ids = new Set();
+    if (Array.isArray(this.doc?.tokens)) {
+      for (const col of this.doc.tokens) {
+        for (const t of col.tokens || []) ids.add(t.id);
+      }
+    } else if (this.doc?.tokens && typeof this.doc.tokens === 'object') {
+      for (const v of Object.values(this.doc.tokens)) {
+        if (v && typeof v === 'object') {
+          for (const k of Object.keys(v)) ids.add(k);
+        }
+      }
+    }
+    return ids;
+  }
+
+  // True when `candidateId` is nodeId itself or one of its existing
+  // descendants — reparenting onto either would create a cycle or a
+  // self-reference.
+  wouldCreateCycle(page, nodeId, candidateParentId) {
+    if (candidateParentId === nodeId) return true;
+    let curr = page.nodes[candidateParentId];
+    const seen = new Set();
+    while (curr && curr.parentId) {
+      if (seen.has(curr.id)) return false; // already-corrupt cycle, not ours to detect here
+      seen.add(curr.id);
+      if (curr.parentId === nodeId) return true;
+      curr = page.nodes[curr.parentId];
+    }
+    return false;
+  }
+
+  validateTokenBindings(rawBindings, prefix, errors) {
+    const tokenBindings = normalizeTokenBindings(rawBindings);
+    if (Object.keys(tokenBindings).length === 0) return;
+    const tokenIds = this.getTokenIds();
+    if (tokenIds.size === 0) return; // no token dictionary to check against
+    for (const [prop, tokenId] of Object.entries(tokenBindings)) {
+      if (tokenId && !tokenIds.has(tokenId)) {
+        errors.push(`${prefix}tokenBindings.${prop} references unknown token '${tokenId}'.`);
+      }
+    }
   }
 
 
@@ -55,6 +114,9 @@ export class OperationValidator {
 
           // Validate parent reference
           if (node.parentId) {
+            if (node.id && node.parentId === node.id) {
+              errors.push(`${indexPrefix}Node cannot be its own parent.`);
+            }
             const parentExists = page.nodes[node.parentId] || createdNodeIds.has(node.parentId);
             if (!parentExists) {
               errors.push(`${indexPrefix}Parent node '${node.parentId}' does not exist on active page.`);
@@ -62,6 +124,10 @@ export class OperationValidator {
             if (deletedNodeIds.has(node.parentId)) {
               errors.push(`${indexPrefix}Cannot add child to parent '${node.parentId}' which is marked for deletion.`);
             }
+          }
+
+          if (node.tokenBindings) {
+            this.validateTokenBindings(node.tokenBindings, indexPrefix, errors);
           }
 
           // Validate dimensions
@@ -102,6 +168,24 @@ export class OperationValidator {
 
           const patch = op.patch || op.payload || {};
 
+          // A patch must never mutate a node's identity.
+          if (patch.id !== undefined && patch.id !== nodeId) {
+            errors.push(`${indexPrefix}Patch may not change a node's 'id' (attempted '${nodeId}' -> '${patch.id}').`);
+          }
+
+          // Validate re-parenting: target must exist and must not create a
+          // cycle (reparenting onto self or one of the node's own descendants).
+          if (patch.parentId !== undefined && patch.parentId !== null) {
+            const parentExists = page.nodes[patch.parentId] || createdNodeIds.has(patch.parentId);
+            if (!parentExists) {
+              errors.push(`${indexPrefix}New parent '${patch.parentId}' does not exist on active page.`);
+            } else if (deletedNodeIds.has(patch.parentId)) {
+              errors.push(`${indexPrefix}Cannot reparent to '${patch.parentId}' which is marked for deletion.`);
+            } else if (this.wouldCreateCycle(page, nodeId, patch.parentId)) {
+              errors.push(`${indexPrefix}Reparenting to '${patch.parentId}' would create a cyclic hierarchy.`);
+            }
+          }
+
           // Validate dimension patches
           if (patch.transform) {
             const { width, height } = patch.transform;
@@ -116,6 +200,11 @@ export class OperationValidator {
           // Validate style colors
           if (patch.style) {
             this.validateStyleColors(patch.style, indexPrefix, errors);
+          }
+
+          // Validate token bindings reference real tokens
+          if (patch.tokenBindings) {
+            this.validateTokenBindings(patch.tokenBindings, indexPrefix, errors);
           }
           break;
         }
@@ -143,10 +232,35 @@ export class OperationValidator {
           break;
         }
 
+        case OPERATIONS.INSERT_COMPONENT:
+        case 'insertComponent': {
+          const ctx = this.designSystemContextProvider?.();
+          if (!op.componentRef) {
+            errors.push(`${indexPrefix}Missing required 'componentRef'.`);
+          } else if (ctx && !isKnownComponentRef(ctx, op.componentRef)) {
+            const hints = suggestComponentRefs(ctx, op.componentRef);
+            errors.push(`${indexPrefix}Unknown design-system component '${op.componentRef}'.${hints.length ? ` Did you mean ${hints.join(', ')}?` : ''}`);
+          }
+          if (op.id) createdNodeIds.add(op.id);
+          if (op.parentId && !page.nodes[op.parentId] && !createdNodeIds.has(op.parentId)) {
+            errors.push(`${indexPrefix}Parent node '${op.parentId}' does not exist on active page.`);
+          }
+          if (op.parentId && deletedNodeIds.has(op.parentId)) {
+            errors.push(`${indexPrefix}Cannot add a component to '${op.parentId}' which is marked for deletion.`);
+          }
+          const t = op.transform || {};
+          for (const key of ['width', 'height']) {
+            if (t[key] !== undefined && (!Number.isFinite(t[key]) || t[key] <= 0)) {
+              errors.push(`${indexPrefix}Transform ${key} must be a positive number (received ${t[key]}).`);
+            }
+          }
+          break;
+        }
+
         case OPERATIONS.APPLY_LAYOUT:
         case 'applyLayout': {
           const nodeId = op.nodeId;
-          const target = page.nodes[nodeId];
+          const target = page.nodes[nodeId] || createdNodeIds.has(nodeId);
           if (!target) {
             errors.push(`${indexPrefix}Target layout container '${nodeId}' does not exist.`);
           }
@@ -164,6 +278,22 @@ export class OperationValidator {
               }
             }
           }
+          break;
+        }
+
+        case OPERATIONS.CREATE_PAGE:
+        case 'createPage': {
+          if (!op.pageName?.trim()) errors.push(`${indexPrefix}CreatePage: missing required 'pageName'.`);
+          // Register model page-id so later ops can reference it without false "parent not found" errors
+          if (op.id) createdNodeIds.add(op.id);
+          break;
+        }
+
+        case OPERATIONS.CREATE_PROTOTYPE_CONNECTION:
+        case 'createPrototypeConnection': {
+          if (!op.sourceNodeId) errors.push(`${indexPrefix}CreatePrototypeConnection: missing 'sourceNodeId'.`);
+          if (!op.targetPageId) errors.push(`${indexPrefix}CreatePrototypeConnection: missing 'targetPageId'.`);
+          // Forward references are allowed — source may be created earlier in this batch
           break;
         }
 
@@ -234,7 +364,7 @@ export class OperationValidator {
           touchesRootFrame = true;
           reasons.push(`Deletes root frame '${targetId}'.`);
         }
-      } else if (type === OPERATIONS.CREATE_NODE || type === 'createNode') {
+      } else if (type === OPERATIONS.CREATE_NODE || type === 'createNode' || type === OPERATIONS.INSERT_COMPONENT || type === 'insertComponent') {
         createCount++;
         const node = op.node || op.payload || op;
         if (node.type === 'frame' && !node.parentId) {

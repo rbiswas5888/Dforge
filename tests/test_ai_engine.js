@@ -3,6 +3,7 @@
  * Verifies all 10 Acceptance Criteria from IDE Agent Prompt
  */
 
+import { useMockProvider } from './helpers/mock_provider.js';
 import assert from 'node:assert';
 import { createInitialDocument, createNode } from '../src/engine/document.js';
 import { CommandEngine } from '../src/engine/commands.js';
@@ -10,14 +11,14 @@ import { DesignForgeAIService } from '../src/ai/service.js';
 import { OperationValidator } from '../src/ai/validator.js';
 import { ContextManager } from '../src/ai/context.js';
 import { DesignIntelligenceAnalyzer } from '../src/ai/intelligence.js';
-import { PROVIDERS, PRIVACY_MODES, ValidationError, CancellationError } from '../src/ai/types.js';
+import { PROVIDERS, ValidationError, CancellationError } from '../src/ai/types.js';
 import { StorageEngine } from '../src/engine/storage.js';
 
 console.log('⚡ Starting Native AI Engine Verification Suite...\n');
 
 const doc = createInitialDocument('Fintech Alpha Cloud');
 const engine = new CommandEngine(doc);
-const aiService = new DesignForgeAIService(doc, engine);
+const aiService = useMockProvider(new DesignForgeAIService(doc, engine));
 
 // -------------------------------------------------------------
 // Test 1 & 2: Natural-Language Design Request -> Editable Nodes
@@ -126,23 +127,16 @@ try {
 }
 
 // -------------------------------------------------------------
-// Test 8: Privacy Controls (Local-Only vs Hosted)
+// Test 8: No provider connected
 // -------------------------------------------------------------
-console.log('Test 8: Privacy Mode Enforcements...');
-aiService.setPrivacyMode(PRIVACY_MODES.LOCAL_ONLY);
-aiService.setActiveProvider(PROVIDERS.OPENAI);
-
-try {
-  await aiService.plan('Generate hero section');
-  assert.fail('Should have blocked hosted call in Local-Only mode');
-} catch (err) {
-  assert.strictEqual(err.code, 'PROVIDER_ERROR');
-  assert.ok(err.message.includes('Local-Only Privacy Mode'));
-  console.log('   ✓ Local-Only privacy mode successfully blocked external API transmission.');
-}
+console.log('Test 8: Clear error when no AI provider is connected...');
+const bare = new DesignForgeAIService(doc, engine);
+assert.strictEqual(bare.getProvider(), null);
+await assert.rejects(bare.plan('Generate hero section'), /No AI provider is connected/);
+console.log('   ✓ Nothing is simulated without a provider.');
 
 // Reset to local
-aiService.setActiveProvider(PROVIDERS.LOCAL);
+aiService.setActiveProvider('local');
 
 // -------------------------------------------------------------
 // Test 9: Design Intelligence Diagnostics & Linter

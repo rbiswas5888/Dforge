@@ -1,8 +1,8 @@
 /**
  * DesignForge AI — Axiom Layout & Design System Stylesheet
  * Conforms to DesignForge_AI_Axiom_Layout_Design_System_Spec.md (Version 1.0, 27 Oct 2026):
- * - Primary Shell Map: Command Bar (48px), Mode Rail (48px), Navigator (272px), Canvas, Inspector (312px), Drawer (200px), Status Bar (28px)
- * - Industrial Precision Palette: #0D0D0F base chrome, #141417 raised, #6366F1 indigo accent, #22D3EE cyan smart guides
+ * - Primary Shell Map: Command Bar (48px), Navigator (272px), Canvas, Inspector (344px), Drawer (200px), Status Bar (28px)
+ * - Industrial Precision Palette: #0D0D0F base chrome, #141417 raised, var(--brand-accent) indigo accent, #22D3EE cyan smart guides
  * - Theme Switcher: Axiom Dark, Axiom Light, High Contrast
  * - Accessible 32px layer rows, 12px tree indent, persistent focus rings, and WCAG 2.2 AA contrast
  */
@@ -55,7 +55,7 @@ body.theme-axiom-dark {
   --command-bar-height: 48px;
   --mode-rail-width: 48px;
   --navigator-width: 272px;
-  --inspector-width: 312px;
+  --inspector-width: 344px;
   --tool-shelf-height: 40px;
   --drawer-height: 220px;
   --status-bar-height: 28px;
@@ -175,9 +175,7 @@ body.theme-high-contrast {
   flex-shrink: 0;
 }
 
-.command-bar-left,
-.command-bar-center,
-.command-bar-right {
+.command-bar-left {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -223,25 +221,6 @@ img.axiom-spark-icon {
   box-shadow: 0 3px 12px rgba(13, 153, 255, 0.5);
 }
 
-.doc-name-input {
-  background: transparent;
-  border: 1px solid transparent;
-  color: var(--text-primary);
-  font-size: 13px;
-  font-weight: 600;
-  padding: 4px 8px;
-  border-radius: var(--radius-xs);
-  outline: none;
-  max-width: 240px;
-  transition: all 0.15s ease;
-}
-
-.doc-name-input:hover,
-.doc-name-input:focus {
-  background: var(--surface-input);
-  border-color: var(--border-strong);
-}
-
 /* Save / Sync Indicator with Explicit Text */
 .sync-indicator {
   display: inline-flex;
@@ -256,45 +235,7 @@ img.axiom-spark-icon {
   border: 1px solid rgba(34, 197, 94, 0.25);
 }
 
-.sync-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--status-success);
-}
-
 /* Search & Command Bar (Center) */
-.command-search-btn {
-  background: var(--surface-input);
-  border: 1px solid var(--border-subtle);
-  color: var(--text-secondary);
-  border-radius: var(--radius-sm);
-  padding: 5px 12px;
-  font-size: 12px;
-  font-family: inherit;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  cursor: pointer;
-  min-width: 240px;
-  transition: all 0.15s ease;
-}
-
-.command-search-btn:hover {
-  border-color: var(--border-strong);
-  color: var(--text-primary);
-}
-
-.command-shortcut-hint {
-  font-size: 10px;
-  font-weight: 700;
-  padding: 2px 5px;
-  background: var(--surface-hover);
-  border: 1px solid var(--border-subtle);
-  border-radius: 4px;
-  color: var(--brand-accent-soft);
-  margin-left: auto;
-}
 
 /* Main Workspace Middle Grid */
 .axiom-workspace-body {
@@ -316,62 +257,7 @@ img.axiom-spark-icon {
   flex-shrink: 0;
 }
 
-.mode-rail-btn {
-  width: 30px;
-  height: 30px;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  border: 1px solid transparent;
-  color: var(--text-secondary);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  font-size: 14px;
-  position: relative;
-  transition: all 0.15s ease;
-}
-
-.mode-rail-btn:hover {
-  background: var(--surface-hover);
-  color: var(--text-primary);
-}
-
-.mode-rail-btn.active {
-  background: var(--surface-selected);
-  color: #fff;
-  border-color: rgba(99, 102, 241, 0.5);
-}
-
-.mode-rail-btn.active::before {
-  content: '';
-  position: absolute;
-  left: 6px;
-  right: 6px;
-  bottom: -3px;
-  height: 2px;
-  background: var(--brand-accent);
-}
-
 /* Tooltips open above the dock. */
-.mode-rail-btn[data-title]:hover::after {
-  content: attr(data-title);
-  position: absolute;
-  left: 50%;
-  bottom: calc(100% + 10px);
-  transform: translateX(-50%);
-  background: #000;
-  color: #fff;
-  font-size: 11px;
-  font-weight: 600;
-  padding: 4px 8px;
-  border-radius: var(--radius-xs);
-  white-space: nowrap;
-  border: 1px solid var(--border-strong);
-  z-index: 1000;
-  pointer-events: none;
-  box-shadow: 0 4px 12px rgba(0,0,0,0.5);
-}
 
 /* B. Navigator Panel (272px wide, resizable) (Section 3.5) */
 .axiom-navigator {
@@ -389,29 +275,6 @@ img.axiom-spark-icon {
 }
 
 /* Page Selector Header */
-.page-selector-header {
-  height: 38px;
-  padding: 0 12px;
-  border-bottom: 1px solid var(--border-subtle);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--text-primary);
-}
-
-.page-dropdown-btn {
-  background: transparent;
-  border: none;
-  color: var(--text-primary);
-  font-size: 12px;
-  font-weight: 600;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
 
 /* Navigator Mode Tabs */
 .navigator-tabs {
@@ -447,25 +310,6 @@ img.axiom-spark-icon {
 }
 
 /* Search filter in Navigator */
-.navigator-search {
-  padding: 8px 12px;
-  border-bottom: 1px solid var(--border-subtle);
-}
-
-.nav-search-input {
-  width: 100%;
-  background: var(--surface-input);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-xs);
-  color: var(--text-primary);
-  padding: 5px 8px;
-  font-size: 12px;
-  outline: none;
-}
-
-.nav-search-input:focus {
-  border-color: var(--brand-accent);
-}
 
 /* Semantic Layer Tree Items (Section 5.2) */
 .layer-tree-item {
@@ -500,84 +344,13 @@ img.axiom-spark-icon {
   background: var(--brand-accent);
 }
 
-.layer-type-badge {
-  font-size: 9px;
-  font-weight: 700;
-  padding: 1px 4px;
-  border-radius: 3px;
-  background: rgba(255, 255, 255, 0.08);
-  color: var(--text-muted);
-}
-
 /* Quick Actions in Tree on Hover (Eye, Lock) */
-.layer-quick-actions {
-  margin-left: auto;
-  display: none;
-  gap: 4px;
-}
-
-.layer-tree-item:hover .layer-quick-actions {
-  display: flex;
-}
-
-.btn-layer-action {
-  background: transparent;
-  border: none;
-  color: var(--text-secondary);
-  font-size: 11px;
-  cursor: pointer;
-  padding: 2px 4px;
-  border-radius: 3px;
-}
-
-.btn-layer-action:hover {
-  background: var(--surface-hover);
-  color: #fff;
-}
 
 /* C. Center Workspace Canvas & Floating Shelf */
-.axiom-canvas-area {
-  flex: 1;
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  background-color: var(--surface-canvas-chrome);
-}
 
 /* Docked/Floating Tool Shelf (40px high) (Section 3.6) */
-.axiom-tool-shelf {
-  position: absolute;
-  bottom: 24px;
-  left: 50%;
-  transform: translateX(-50%);
-  height: var(--tool-shelf-height);
-  background: var(--surface-raised);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-full);
-  display: flex;
-  align-items: center;
-  padding: 0 8px;
-  gap: 4px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255, 255, 255, 0.05);
-  z-index: 50;
-  backdrop-filter: blur(12px);
-}
 
 /* D. Right Inspector Panel (312px wide, resizable) (Section 6) */
-.axiom-inspector {
-  width: var(--inspector-width);
-  flex: 0 0 var(--inspector-width);
-  min-width: 272px;
-  max-width: 420px;
-  background-color: var(--surface-raised);
-  border-left: 1px solid var(--border-subtle);
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  flex-shrink: 0;
-  z-index: 30;
-}
 
 /* Professional grouped workspace controls */
 .top-bar.global-command-bar {
@@ -587,7 +360,8 @@ img.axiom-spark-icon {
   gap: 8px;
   min-width: 0;
   position: relative;
-  overflow: hidden;
+  overflow: visible !important;
+  z-index: 1000;
 }
 
 .top-bar-left {
@@ -596,7 +370,9 @@ img.axiom-spark-icon {
   min-width: 0;
   gap: 8px;
   flex: 0 1 auto;
-  overflow: hidden;
+  overflow: visible !important;
+  position: relative;
+  z-index: 1001;
 }
 
 .top-bar-center {
@@ -636,7 +412,6 @@ img.axiom-spark-icon {
   white-space: nowrap;
 }
 
-.breakpoint-selector,
 .zoom-pill {
   flex-shrink: 0;
 }
@@ -697,6 +472,11 @@ img.axiom-spark-icon {
   border-top: 1px solid var(--border-subtle);
 }
 
+/* A section whose items moved elsewhere (wide windows, UI3 layout) shows nothing, not a bare heading. */
+.top-action-menu-section:not(:has(> :not(.top-action-menu-heading))) {
+  display: none;
+}
+
 .top-action-menu-heading {
   padding: 5px 8px;
   color: var(--text-muted);
@@ -755,6 +535,43 @@ img.axiom-spark-icon {
   max-width: calc(100% - 24px);
 }
 
+body.theme-axiom-light .tool-shelf,
+body.theme-light .tool-shelf {
+  background: rgba(255, 255, 255, 0.94) !important;
+  border: 1px solid rgba(0, 0, 0, 0.12) !important;
+  box-shadow: 0 16px 36px rgba(15, 23, 42, 0.14), 0 2px 6px rgba(15, 23, 42, 0.08) !important;
+  color: #0f172a !important;
+}
+
+body.theme-axiom-light .tool-shelf .shelf-divider,
+body.theme-light .tool-shelf .shelf-divider {
+  background: rgba(0, 0, 0, 0.1) !important;
+}
+
+body.theme-axiom-light .tool-shelf .tool-btn,
+body.theme-light .tool-shelf .tool-btn {
+  color: #475569 !important;
+}
+
+body.theme-axiom-light .tool-shelf .tool-btn:hover,
+body.theme-light .tool-shelf .tool-btn:hover {
+  background: rgba(0, 0, 0, 0.06) !important;
+  color: #0f172a !important;
+}
+
+body.theme-axiom-light .tool-shelf .tool-btn.active,
+body.theme-light .tool-shelf .tool-btn.active {
+  background: rgba(79, 70, 229, 0.15) !important;
+  color: var(--brand-action) !important;
+  border-color: rgba(79, 70, 229, 0.3) !important;
+}
+
+body.theme-high-contrast .tool-shelf {
+  background: #000000 !important;
+  border: 2px solid #ffffff !important;
+  box-shadow: 0 0 0 2px #ffffff !important;
+}
+
 .tool-pod {
   display: inline-flex;
   align-items: center;
@@ -774,33 +591,6 @@ img.axiom-spark-icon {
   border-radius: 12px;
 }
 
-.mode-rail-btn {
-  width: 26px;
-  height: 26px;
-  border-radius: 6px;
-  background: transparent;
-  border: 1px solid transparent;
-  color: var(--text-secondary);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  font-size: 13px;
-  position: relative;
-  transition: all 0.15s ease;
-}
-
-.mode-rail-btn:hover {
-  background: rgba(255, 255, 255, 0.08);
-  color: var(--text-primary);
-}
-
-.mode-rail-btn.active {
-  background: rgba(99, 102, 241, 0.25);
-  color: #a5b4fc;
-  border-color: rgba(99, 102, 241, 0.4);
-}
-
 .tool-shelf > .tool-btn,
 .tool-pod > .tool-btn,
 .tool-menu-group > .tool-btn {
@@ -818,10 +608,6 @@ img.axiom-spark-icon {
   background: rgba(255, 255, 255, 0.1);
   margin: 0 4px;
   flex: 0 0 1px;
-}
-
-.mode-tool-divider {
-  margin: 0 4px !important;
 }
 
 .tool-menu-group {
@@ -921,16 +707,6 @@ img.axiom-spark-icon {
 .fill-paint-card .fill-type-select {
   min-width: 0;
   flex: 1;
-}
-
-.fill-paint-card .gradient-stop-input {
-  width: 30px;
-  height: 24px;
-  padding: 1px;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-xs);
-  background: var(--surface-input);
-  cursor: pointer;
 }
 
 .color-picker-popover {
@@ -1063,21 +839,6 @@ img.axiom-spark-icon {
   font-weight: 600;
   background: var(--surface-input);
   border: 1px solid var(--border-subtle);
-}
-
-.cp-contrast-badge.cp-contrast-pass {
-  border-color: rgba(16, 185, 129, 0.4);
-  color: #10b981;
-}
-
-.cp-contrast-badge.cp-contrast-warn {
-  border-color: rgba(245, 158, 11, 0.4);
-  color: #f59e0b;
-}
-
-.cp-contrast-badge.cp-contrast-fail {
-  border-color: rgba(239, 68, 68, 0.4);
-  color: #ef4444;
 }
 
 .cp-contrast-level {
@@ -1271,21 +1032,27 @@ img.axiom-spark-icon {
 
 .right-inspector {
   flex: 0 0 var(--inspector-width);
-  min-width: 280px;
+  min-width: 300px;
 }
 
 .inspector-panel {
   min-width: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
 }
 
 .right-sidebar-header {
-  padding: 6px 8px;
+  padding: 8px 10px;
+  gap: 6px;
 }
 
 .right-tab-btn {
   min-width: 0;
-  padding: 6px 4px;
-  font-size: 10px;
+  padding: 6px 5px;
+  font-size: 11px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .inspector-panel[style*="display: flex"] > .inspector-subhead {
@@ -1312,11 +1079,7 @@ img.axiom-spark-icon {
     gap: 6px;
   }
 
-  .app-menu-bar .menu-btn {
-    padding-right: 4px;
-    padding-left: 4px;
-    font-size: 11px;
-  }
+  
 
   .project-title-input {
     display: none !important;
@@ -1355,10 +1118,6 @@ img.axiom-spark-icon {
 }
 
 @media (max-width: 1400px) {
-  #btnQuickFileSwitcher {
-    display: none !important;
-  }
-
   .project-title-input {
     display: none !important;
   }
@@ -1371,6 +1130,12 @@ img.axiom-spark-icon {
   .top-bar-left,
   .top-bar-right {
     gap: 4px;
+  }
+}
+
+@media (max-width: 900px) {
+  #btnQuickFileSwitcher {
+    display: none !important;
   }
 }
 
@@ -1391,11 +1156,7 @@ img.axiom-spark-icon {
     font-size: 11px;
   }
 
-  .app-menu-bar .menu-btn {
-    padding-right: 3px;
-    padding-left: 3px;
-    font-size: 11px;
-  }
+  
 }
 
 @media (max-width: 1150px) {
@@ -1410,22 +1171,9 @@ img.axiom-spark-icon {
     gap: 0;
   }
 
-  .top-action-menu-panel .menu-btn {
-    width: 100%;
-    text-align: left;
-  }
+  
 
-  .top-action-menu-panel .dropdown-menu,
-  .top-action-menu-panel .menu-item.open .dropdown-menu {
-    position: static;
-    width: auto;
-    min-width: 0;
-    margin: 0 0 4px 8px;
-    border: 0;
-    border-left: 1px solid var(--border-subtle);
-    border-radius: 0;
-    box-shadow: none;
-  }
+  
 }
 
 @media (max-width: 900px) {
@@ -1440,31 +1188,16 @@ img.axiom-spark-icon {
     gap: 0;
   }
 
-  .top-action-menu-panel .menu-btn {
-    width: 100%;
-    text-align: left;
-  }
+  
 
-  .top-action-menu-panel .dropdown-menu,
-  .top-action-menu-panel .menu-item.open .dropdown-menu {
-    position: static;
-    width: auto;
-    min-width: 0;
-    margin: 0 0 4px 8px;
-    border: 0;
-    border-left: 1px solid var(--border-subtle);
-    border-radius: 0;
-    box-shadow: none;
-  }
+  
 
   .top-bar-center .mode-tab {
     padding: 4px 7px;
     font-size: 10px;
   }
 
-  .top-bar-right > .breakpoint-selector {
-    display: none;
-  }
+  
 
   .axiom-navigator {
     width: 200px;
@@ -1505,120 +1238,16 @@ img.axiom-spark-icon {
     flex-wrap: wrap;
   }
 
-  .top-action-menu-panel .breakpoint-selector {
-    display: flex;
-    flex-wrap: wrap;
-  }
+  
 }
 
 /* Stable Identity Row */
-.inspector-identity-header {
-  height: 44px;
-  padding: 0 14px;
-  border-bottom: 1px solid var(--border-subtle);
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.inspector-identity-title {
-  font-size: 13px;
-  font-weight: 700;
-  color: var(--text-primary);
-  flex: 1;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 
 /* Inspector Tabs (Design, Prototype, Accessibility, Export) */
-.inspector-tabs-bar {
-  display: flex;
-  border-bottom: 1px solid var(--border-subtle);
-  background: var(--surface-input);
-  padding: 2px 6px;
-  gap: 2px;
-}
-
-.inspector-tab-btn {
-  flex: 1;
-  padding: 6px 8px;
-  border: none;
-  background: transparent;
-  color: var(--text-secondary);
-  font-size: 11px;
-  font-weight: 600;
-  border-radius: var(--radius-xs);
-  cursor: pointer;
-  text-align: center;
-  transition: all 0.15s ease;
-}
-
-.inspector-tab-btn:hover {
-  color: var(--text-primary);
-}
-
-.inspector-tab-btn.active {
-  background: var(--surface-raised);
-  color: var(--text-primary);
-  box-shadow: 0 1px 3px rgba(0,0,0,0.3);
-}
 
 /* Inspector Accordion Sections */
-.inspector-section {
-  border-bottom: 1px solid var(--border-subtle);
-  padding: 12px 14px;
-}
-
-.inspector-section-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  font-size: 11px;
-  font-weight: 700;
-  color: var(--text-muted);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  margin-bottom: 10px;
-}
 
 /* Numeric Scrubbing Field with Monospace Tabular Digits */
-.scrub-field {
-  display: flex;
-  align-items: center;
-  background: var(--surface-input);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-xs);
-  padding: 0 8px;
-  height: var(--control-height);
-  font-family: var(--font-mono);
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
-  transition: border-color 0.15s ease;
-}
-
-.scrub-field:focus-within {
-  border-color: var(--brand-accent);
-}
-
-.scrub-label {
-  color: var(--text-muted);
-  font-size: 11px;
-  font-weight: 600;
-  cursor: ew-resize;
-  margin-right: 6px;
-  user-select: none;
-}
-
-.scrub-input {
-  background: transparent;
-  border: none;
-  color: var(--text-primary);
-  font-family: inherit;
-  font-size: inherit;
-  width: 100%;
-  outline: none;
-}
 
 /* F. Bottom Drawer (collapsed by default, resizable 140-300px) (Section 3.1 & 3.2) */
 .axiom-bottom-drawer {

@@ -9,7 +9,10 @@ import { SketchImportAdapter } from './sketch_adapter.js';
 import { FigmaImportAdapter } from './figma_adapter.js';
 import { SvgImportAdapter } from './svg_adapter.js';
 import { ReactSourceImportAdapter } from './react_adapter.js';
+import { isReactSvgComponent, reactSvgToCir } from './react_svg.js';
 import { readSketchArchive } from './sketch_archive.js';
+import { readXdArchive } from './xd_archive.js';
+import { readFigArchive } from './fig_archive.js';
 import { ImportFidelityEngine } from './fidelity_reporter.js';
 import { createNode, createDefaultTokens, SCHEMA_VERSION } from '../document.js';
 
@@ -105,17 +108,39 @@ export class ImportManager {
     const detectedFormat = options.format || this.detectFormat(rawInput, fileName);
 
     const binaryFormatHelp = {
-      'fig-binary': 'Figma .fig files are binary. Export the file as Figma REST/API JSON (.figma.json) to import its editable layers.',
       'figjam-binary': 'FigJam .jam files are binary and are not currently decoded. Export the board as SVG or supported JSON.',
       'figma-slides-binary': 'Figma Slides .deck files are binary and are not currently decoded. Export slide content as supported JSON or SVG.',
       'figma-buzz-binary': 'Figma Buzz .buzz files are binary and are not currently decoded. Export supported JSON or SVG.',
       'figma-sites-binary': 'Figma Sites .site files are binary and are not currently decoded. Export supported JSON or SVG.',
       'figma-make-binary': 'Figma Make .make files are binary and are not currently decoded. Export supported JSON or SVG.',
-      'xd-binary': 'Adobe XD .xd files are binary and are not currently decoded. Export a supported JSON or SVG interchange file.',
       'xd-json': 'Adobe XD JSON interchange is not supported yet. Export the design as SVG or a supported Sketch/Figma JSON interchange file.',
       tokens: 'This file contains design tokens, not a canvas design. Import it from Design System → Import System to add its tokens to the registry.'
     };
     if (binaryFormatHelp[detectedFormat]) throw new Error(binaryFormatHelp[detectedFormat]);
+
+    // Native Figma file: read directly into a document (best effort).
+    if (detectedFormat === 'fig-binary') {
+      if (typeof rawInput === 'string') throw new Error('Read the .fig file as binary data to import it.');
+      const figDoc = await readFigArchive(rawInput, fileName);
+      this.validateAndNormalizeDocument(figDoc);
+      const report = this.fidelityEngine.generateReport({
+        sourceApplication: 'figma', projectName: figDoc.name, pages: figDoc.pages, components: {}, tokens: [],
+        metadata: { warnings: figDoc.metadata.importWarnings }
+      }, figDoc);
+      return { success: true, format: 'figma', document: figDoc, fidelityReport: report };
+    }
+
+    // Adobe XD archive: read directly into a document (best effort).
+    if (detectedFormat === 'xd-binary') {
+      if (typeof rawInput === 'string') throw new Error('Read the .xd file as binary data to import it.');
+      const xdDoc = await readXdArchive(rawInput, fileName);
+      this.validateAndNormalizeDocument(xdDoc);
+      const report = this.fidelityEngine.generateReport({
+        sourceApplication: 'xd', projectName: xdDoc.name, pages: xdDoc.pages, components: {}, tokens: [],
+        metadata: { warnings: xdDoc.metadata.importWarnings }
+      }, xdDoc);
+      return { success: true, format: 'xd', document: xdDoc, fidelityReport: report };
+    }
 
     // If native .dforge project file, parse directly
     if (detectedFormat === 'dforge') {
@@ -157,7 +182,11 @@ export class ImportManager {
       }
     }
 
-    const cirDoc = adapter.parse(parsedInput, { fileName, ...options });
+    // A pure React vector component (icon, logo, illustration) becomes real
+    // editable vector layers: static SVG serialization, then the SVG parser.
+    const cirDoc = detectedFormat === 'react' && typeof parsedInput === 'string' && isReactSvgComponent(parsedInput)
+      ? reactSvgToCir(parsedInput, { fileName, ...options }).cir
+      : adapter.parse(parsedInput, { fileName, ...options });
 
     // Stage 5: DesignForge Document Generation
     const dforgeDoc = this.cirToDesignForgeDocument(cirDoc);
@@ -228,6 +257,7 @@ export class ImportManager {
 
         if (cirNode.vectorData) {
           dNode.vectorData = cirNode.vectorData;
+          if (cirNode.vectorViewBox) dNode.vectorViewBox = cirNode.vectorViewBox;
         }
 
         page.nodes[nodeId] = dNode;

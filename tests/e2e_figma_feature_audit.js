@@ -102,7 +102,7 @@ const pause = (ms) => new Promise(r => setTimeout(r, ms));
   const modes = [
     { id: '#tabModeDesign', label: 'Design' },
     { id: '#tabModeDesignSystem', label: 'Design System' },
-    { id: '#tabModePrototype', label: 'Prototype' },
+    { id: '#btnTabPrototype', label: 'Prototype' },
     { id: '#tabModeCode', label: 'Code' }
   ];
 
@@ -207,7 +207,7 @@ const pause = (ms) => new Promise(r => setTimeout(r, ms));
 
   // --- Step 9: Prototyping Mode & Presentation Player ---
   console.log('\n9. Checking Prototype Mode & Flow Badges...');
-  await page.click('#tabModePrototype');
+  await page.click('#btnTabPrototype');
   await pause(300);
 
   const btnPlay = await page.$('#btnPlayProtoTop');
