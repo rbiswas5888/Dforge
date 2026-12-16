@@ -12,11 +12,13 @@ const PREFIXES = [
   ['AIza', 'gemini'],
   ['gsk_', 'groq'],
   ['xai-', 'xai'],
+  ['github_pat_', 'github'],
+  ['ghp_', 'github'],
   ['sk-', 'openai']
 ];
 
 /** Providers whose keys always carry their own prefix, so a mismatch is certain. */
-const DISTINCT_PREFIX = new Set(['anthropic', 'openrouter', 'gemini', 'groq', 'xai']);
+const DISTINCT_PREFIX = new Set(['anthropic', 'openrouter', 'gemini', 'groq', 'xai', 'github']);
 
 const ZERO_WIDTH = /[​-‍⁠﻿­]/g;
 const QUOTES = /^(['"`‘’“”])([\s\S]*)\1$/;

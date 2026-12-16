@@ -239,7 +239,8 @@ async function relay({ provider, creds, rest, search, method, headers, body, res
     ...(headers['content-type'] ? { 'content-type': headers['content-type'] } : {})
   };
   if (creds.apiKey) {
-    if (provider.kind === PROVIDER_KINDS.GEMINI) outHeaders['x-goog-api-key'] = creds.apiKey;
+    // A Google sign-in token (ya29.…) is a Bearer token; an API key goes in x-goog-api-key.
+    if (provider.kind === PROVIDER_KINDS.GEMINI && !/^ya29\./.test(creds.apiKey)) outHeaders['x-goog-api-key'] = creds.apiKey;
     else outHeaders.authorization = `Bearer ${creds.apiKey}`;
   }
   if (provider.id === 'openrouter') {

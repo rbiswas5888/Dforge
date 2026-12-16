@@ -295,8 +295,11 @@ export const HELP_SECTIONS = [
       { h: 'Connect an AI provider' },
       { steps: [
         'Open **Settings › Security & AI**. On a shared server, sign in first.',
-        'Pick one of three ways that need no key to copy: **Connect OpenRouter** (sign in and approve), **Ollama** (free, on your computer; found automatically when it runs) or the **built-in** allowance, if your server has one.',
-        'Already have a key? Paste it under **Paste an API key**. Spaces, quotes, `Bearer` and `NAME=` are removed for you, and the key is tested before it is saved.',
+        'Under **Choose your AI**, find your vendor (OpenAI, Anthropic, Google DeepMind, Meta, Mistral, DeepSeek, xAI) and sign in the way its card offers: **Sign in with Google** for Gemini, **Sign in with GitHub** for GPT, Llama, Mistral, DeepSeek and Grok, or **Sign in with OpenRouter** for every vendor, Claude included.',
+        'Once a card says **Ready**, press **Use** to switch the AI designer to that vendor\'s best available model.',
+        'OpenAI, Anthropic and Cursor have no sign-in for other apps (a ChatGPT or Claude subscription covers their own apps only), so their cards point to GitHub or OpenRouter instead. Cursor\'s models work inside the Cursor editor only.',
+        'Under **More ways to connect**: **Ollama** (free, on your computer; found automatically when it runs) or the **built-in** allowance, if your server has one.',
+        'Already have a key? Open **Advanced** and paste it under **Paste an API key**. Spaces, quotes, `Bearer` and `NAME=` are removed for you, and the key is tested before it is saved.',
         'Saved keys are encrypted on the server for your account. The app shows only the first and last characters; use **Test** or **Remove** next to each provider.',
         'Under **AI provider and model**, click **Load models** to choose from the models your connection can use.'
       ] },

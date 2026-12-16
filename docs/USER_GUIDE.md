@@ -297,10 +297,13 @@ _Generate screens, whole user journeys, variations and fixes._
 ### Connect an AI provider
 
 1. Open **Settings › Security & AI**. On a shared server, sign in first.
-2. Pick one of three ways that need no key to copy: **Connect OpenRouter** (sign in and approve), **Ollama** (free, on your computer; found automatically when it runs) or the **built-in** allowance, if your server has one.
-3. Already have a key? Paste it under **Paste an API key**. Spaces, quotes, `Bearer` and `NAME=` are removed for you, and the key is tested before it is saved.
-4. Saved keys are encrypted on the server for your account. The app shows only the first and last characters; use **Test** or **Remove** next to each provider.
-5. Under **AI provider and model**, click **Load models** to choose from the models your connection can use.
+2. Under **Choose your AI**, find your vendor (OpenAI, Anthropic, Google DeepMind, Meta, Mistral, DeepSeek, xAI) and sign in the way its card offers: **Sign in with Google** for Gemini, **Sign in with GitHub** for GPT, Llama, Mistral, DeepSeek and Grok, or **Sign in with OpenRouter** for every vendor, Claude included.
+3. Once a card says **Ready**, press **Use** to switch the AI designer to that vendor's best available model.
+4. OpenAI, Anthropic and Cursor have no sign-in for other apps (a ChatGPT or Claude subscription covers their own apps only), so their cards point to GitHub or OpenRouter instead. Cursor's models work inside the Cursor editor only.
+5. Under **More ways to connect**: **Ollama** (free, on your computer; found automatically when it runs) or the **built-in** allowance, if your server has one.
+6. Already have a key? Open **Advanced** and paste it under **Paste an API key**. Spaces, quotes, `Bearer` and `NAME=` are removed for you, and the key is tested before it is saved.
+7. Saved keys are encrypted on the server for your account. The app shows only the first and last characters; use **Test** or **Remove** next to each provider.
+8. Under **AI provider and model**, click **Load models** to choose from the models your connection can use.
 
 Without a provider, the AI designer still builds layouts from Markdown specs with its built-in templates.
 

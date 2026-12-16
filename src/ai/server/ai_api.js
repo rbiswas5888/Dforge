@@ -13,6 +13,8 @@
  *   GET    /api/ai/popular-models               newest model of each major vendor (OpenRouter catalog)
  *   GET    /api/auth/openrouter/start           "Connect with OpenRouter" (OAuth PKCE)
  *   GET    /api/auth/openrouter/callback
+ *   GET    /api/auth/link/:google|github/start  "Sign in with Google" (Gemini), "Sign in with GitHub" (GitHub Models)
+ *   GET    /api/auth/link/:id/callback          (account_links.js)
  *
  * Which key a request uses: the user's own saved key → the server's built-in
  * key (<PROVIDER>_API_KEY, within BUILTIN_DAILY_LIMIT_USD per user per day)
@@ -28,12 +30,13 @@ import { getHostedProvider, providerEnvNames } from '../provider_catalog.js';
 import { isSameOrigin } from './llm_gateway.js';
 import { isPrivateAddress } from '../../engine/importer/snapshot_proxy.js';
 import { appUrl } from './identity.js';
+import { createAccountLinks, parseLinkToken, linkForProvider } from './account_links.js';
 
 const MAX_BODY = 4 * 1024 * 1024;
 const OR_COOKIE = 'df_or_pkce';
 /** Used to keep the built-in limit honest when a model's price is unknown. */
 const FALLBACK_PRICE = { input: 10, output: 30 };
-const STATUS_ORDER = ['anthropic', 'openai', 'gemini', 'openrouter', 'ollama', 'openai_compatible'];
+const STATUS_ORDER = ['anthropic', 'openai', 'gemini', 'github', 'openrouter', 'ollama', 'openai_compatible'];
 const on = v => /^(1|on|true|yes)$/i.test(String(v || '').trim());
 
 const today = (now = Date.now()) => new Date(now).toISOString().slice(0, 10);
@@ -107,6 +110,7 @@ export function createAiApi({
   })();
   /** @type {{ at: number, value: Awaited<ReturnType<typeof detectOllama>> } | null} */
   let ollamaCache = null;
+  const links = createAccountLinks({ env, store, identity, encryptionKey, signingKey, fetchImpl });
 
   const aad = (userId, provider) => `${userId}|${provider}`;
 
@@ -158,11 +162,24 @@ export function createAiApi({
     const record = await store.getKey(user.id, adapter.id);
     let reenter = false;
     if (record) {
+      let key = null;
       try {
-        const key = decrypt(encryptionKey, record.ciphertext, aad(user.id, adapter.id));
-        return { adapter, key, baseUrl: record.baseUrl || fallbackBase, configuredBaseUrl: record.baseUrl || server.baseUrl, source: /** @type {const} */ ('user') };
+        key = decrypt(encryptionKey, record.ciphertext, aad(user.id, adapter.id));
       } catch {
         reenter = true;
+      }
+      if (key !== null) {
+        // A vendor sign-in (Google, GitHub) is stored as a token, refreshed here when it is about to expire.
+        const token = parseLinkToken(key);
+        if (token) {
+          try {
+            key = await links.accessToken(user.id, token);
+          } catch (err) {
+            const e = /** @type {any} */ (err);
+            throw new AiError(e.message, { status: 401, code: e.code || 'link_expired', provider: adapter.id, action: { label: 'Open AI settings', url: '/?settings=ai' } });
+          }
+        }
+        return { adapter, key, baseUrl: record.baseUrl || fallbackBase, configuredBaseUrl: record.baseUrl || server.baseUrl, source: /** @type {const} */ ('user') };
       }
     }
     if (server.key && limitUSD > 0) return { adapter, key: server.key, baseUrl: fallbackBase, configuredBaseUrl: server.baseUrl, source: /** @type {const} */ ('builtin') };
@@ -253,11 +270,14 @@ export function createAiApi({
       const adapter = ADAPTERS[id];
       const server = builtin(id);
       const record = records.get(id);
-      const base = { id, label: adapter.label, needsKey: adapter.needsKey, keyUrl: adapter.keyUrl || null, defaultModel: defaultModel(id), oauth: id === 'openrouter', usesBaseUrl: id === 'ollama' || id === 'openai_compatible' };
+      const link = linkForProvider(id);
+      const base = { id, label: adapter.label, needsKey: adapter.needsKey, keyUrl: adapter.keyUrl || null, defaultModel: defaultModel(id), oauth: id === 'openrouter', signIn: link ? link.id : null, usesBaseUrl: id === 'ollama' || id === 'openai_compatible' };
       if (record) {
         try {
           const key = decrypt(encryptionKey, record.ciphertext, aad(user.id, id));
-          return { ...base, status: 'connected', masked: key ? maskKey(key) : null, source: record.source, baseUrl: record.baseUrl || null, updatedAt: record.updatedAt };
+          const token = parseLinkToken(key);
+          const masked = token ? `signed in with ${token.link === 'google' ? 'Google' : token.link === 'github' ? 'GitHub' : token.link}` : key ? maskKey(key) : null;
+          return { ...base, status: 'connected', masked, source: record.source, baseUrl: record.baseUrl || null, updatedAt: record.updatedAt };
         } catch {
           return { ...base, status: 'reenter', source: record.source, updatedAt: record.updatedAt };
         }
@@ -271,7 +291,7 @@ export function createAiApi({
       return { ...base, status: 'not_connected' };
     }));
     return {
-      auth, signedIn: Boolean(user), providers,
+      auth, signedIn: Boolean(user), providers, signIns: links.describe(),
       builtin: { limitUSD, spentTodayUSD: user ? await spentToday(user) : 0 },
       defaultModel: String(env.DEFAULT_MODEL || '').trim() || null
     };
@@ -437,6 +457,7 @@ export function createAiApi({
   async function handle(req, res) {
     const url = new URL(req.url || '/', 'http://local');
     const p = url.pathname;
+    if (p.startsWith('/api/auth/link/') && await links.handle(req, res)) return true;
     if (p === '/api/auth/openrouter/start' && req.method === 'GET') { openRouterStart(req, res); return true; }
     if (p === '/api/auth/openrouter/callback' && req.method === 'GET') {
       try { await openRouterCallback(req, res, url); } catch (err) { redirect(res, `/?settings=ai&connect_error=${encodeURIComponent(/** @type {Error} */ (err).message)}`); }

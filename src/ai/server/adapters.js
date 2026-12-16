@@ -201,6 +201,14 @@ function anthropicHeaders(key) {
 // ---------------------------------------------------------------- Gemini
 
 const geminiModel = m => String(m || '').replace(/^models\//, '');
+/**
+ * A Google sign-in gives an OAuth access token (ya29.…), sent as a Bearer
+ * token; an API key goes in x-goog-api-key.
+ * @param {string} key
+ */
+export function geminiAuth(key) {
+  return /^ya29\./.test(String(key || '')) ? { authorization: `Bearer ${key}` } : { 'x-goog-api-key': key };
+}
 const geminiContents = messages => messages.map(m => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] }));
 
 /** @type {ProviderAdapter} */
@@ -211,7 +219,7 @@ export const geminiAdapter = {
   async chat({ key, baseUrl, model, system, messages, maxTokens, temperature, signal, fetchImpl }) {
     const data = await request(geminiAdapter, fetchImpl, `${geminiRoot(baseUrl)}/v1beta/models/${encodeURIComponent(geminiModel(model))}:generateContent`, {
       method: 'POST', signal, model, baseUrl,
-      headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
+      headers: { 'content-type': 'application/json', ...geminiAuth(key) },
       body: JSON.stringify({
         contents: geminiContents(messages),
         ...(system ? { systemInstruction: { parts: [{ text: system }] } } : {}),
@@ -222,7 +230,7 @@ export const geminiAdapter = {
     return { text, model, usage: { inputTokens: num(data.usageMetadata?.promptTokenCount), outputTokens: num(data.usageMetadata?.candidatesTokenCount) + num(data.usageMetadata?.thoughtsTokenCount) } };
   },
   async listModels({ key, baseUrl, signal, fetchImpl }) {
-    const data = await request(geminiAdapter, fetchImpl, `${geminiRoot(baseUrl)}/v1beta/models?pageSize=1000`, { signal, baseUrl, headers: { 'x-goog-api-key': key } });
+    const data = await request(geminiAdapter, fetchImpl, `${geminiRoot(baseUrl)}/v1beta/models?pageSize=1000`, { signal, baseUrl, headers: geminiAuth(key) });
     return (data.models || [])
       .filter(m => !m.supportedGenerationMethods || m.supportedGenerationMethods.includes('generateContent'))
       .map(m => ({ id: geminiModel(m.name), name: m.displayName || geminiModel(m.name), contextWindow: Number(m.inputTokenLimit) || null }));
@@ -230,7 +238,7 @@ export const geminiAdapter = {
   async countTokens({ key, baseUrl, model, system, messages, fetchImpl }) {
     const contents = [...(system ? [{ role: 'user', parts: [{ text: system }] }] : []), ...geminiContents(messages)];
     const data = await request(geminiAdapter, fetchImpl, `${geminiRoot(baseUrl)}/v1beta/models/${encodeURIComponent(geminiModel(model))}:countTokens`, {
-      method: 'POST', model, baseUrl, headers: { 'content-type': 'application/json', 'x-goog-api-key': key }, body: JSON.stringify({ contents })
+      method: 'POST', model, baseUrl, headers: { 'content-type': 'application/json', ...geminiAuth(key) }, body: JSON.stringify({ contents })
     });
     return num(data.totalTokens);
   }
@@ -277,8 +285,26 @@ export async function detectOllama(baseUrl, fetchImpl = globalThis.fetch, timeou
   }
 }
 
+/** GitHub Models: OpenAI-compatible chat; models from the public catalog. */
+export const githubModelsAdapter = openAiCompatible({
+  id: 'github', label: 'GitHub Models', defaultBaseUrl: 'https://models.github.ai/inference',
+  keyUrl: 'https://github.com/settings/personal-access-tokens/new', billingUrl: 'https://github.com/settings/billing',
+  baseUrlEnv: 'GITHUB_MODELS_BASE_URL', headers: { 'x-github-api-version': '2022-11-28' },
+  async listModels({ key, baseUrl, signal, fetchImpl }) {
+    const root = trimSlash(baseUrl).replace(/\/inference$/, '');
+    const data = await request(githubModelsAdapter, fetchImpl, `${root}/catalog/models`, {
+      signal, baseUrl, headers: { accept: 'application/json', 'x-github-api-version': '2022-11-28', ...(key ? { authorization: `Bearer ${key}` } : {}) }
+    });
+    return (Array.isArray(data) ? data : data.models || [])
+      .filter(m => m && m.id && !/embed/i.test(m.id) && (!m.supported_output_modalities || m.supported_output_modalities.includes('text')))
+      .map(m => ({ id: String(m.id), name: String(m.name || m.id), contextWindow: Number(m.limits?.max_input_tokens) || null }))
+      .sort((a, b) => a.id.localeCompare(b.id));
+  }
+});
+
 const SPECIAL = {
   anthropic: anthropicAdapter,
+  github: githubModelsAdapter,
   gemini: geminiAdapter,
   openrouter: openRouterAdapter,
   ollama: ollamaAdapter,

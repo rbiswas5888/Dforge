@@ -20,7 +20,7 @@ import { CommandEngine } from './engine/commands.js';
 import { CanvasRenderer } from './engine/renderer.js';
 import { ShortcutRegistry } from './engine/shortcuts.js';
 import { AIEngine } from './engine/ai.js';
-import { HOSTED_PROVIDERS, ROUTING_MODES, getHostedProvider, isHostedProvider, modelOptionsFor } from './ai/provider_catalog.js';
+import { HOSTED_PROVIDERS, ROUTING_MODES, getHostedProvider, isHostedProvider, modelOptionsFor, pickVendorModel } from './ai/provider_catalog.js';
 import { buildDesignSystemContext, describeDesignSystemSelection, instantiateComponent, formatDesignSystemBrief } from './ai/design_system_context.js';
 import { mountTokenMeter, costLine, addToTotal, totalText, openTokenCalculator } from './ui/kit/ai_cost.js';
 import { ReactCompiler } from './engine/compiler.js';
@@ -1216,6 +1216,7 @@ export class DesignForgeApp {
       testAiKey: async (providerName) => this.ai.service.connect.testKey(providerName),
       removeAiKey: (providerName) => this.clearWorkspaceAiKey(providerName),
       loadLiveModels: (providerName) => this.refreshProviderModels(providerName),
+      useVendor: (vendor, route) => this.useAiVendor(vendor, route),
       signInUrl: () => this.ai.service.connect.signInUrl('/?settings=ai'),
       connectOpenRouterUrl: () => this.ai.service.connect.connectOpenRouterUrl(),
       signOutAi: async () => { await this.ai.service.connect.signOut(); await this.ai.service.refreshConnections(); notifyUI('ai'); },
@@ -1333,7 +1334,7 @@ export class DesignForgeApp {
     const error = params.get('connect_error') || params.get('signin_error');
     if (params.get('settings') === 'ai' || connected || error) {
       this.openWorkspaceSettings('security');
-      if (connected) this.setSettingsStatus(`${getHostedProvider(connected)?.label || connected} is connected. Pick a model below.`, 'success');
+      if (connected) this.setSettingsStatus(`${getHostedProvider(connected)?.label || connected} is connected. Choose a vendor under "Choose your AI" and press Use.`, 'success');
       else if (error) this.setSettingsStatus(error, 'error');
     }
     for (const k of keys) params.delete(k);
@@ -1353,6 +1354,19 @@ export class DesignForgeApp {
       this.setSettingsStatus(`Could not list ${label} models: ${String(err.message).replace(/\.$/, '')}. You can still type a model id.`, 'error');
       return null;
     }
+  }
+
+  /**
+   * "Use Claude", "Use Gemini", …: the AI designer switches to the vendor's best
+   * model on the connected route, picked from the live model list.
+   */
+  async useAiVendor(vendor, route) {
+    let models = [];
+    try { models = (await this.ai.service.connect.models(route.provider)).models || []; } catch { /* fall back to the route's model */ }
+    const model = pickVendorModel(models, route);
+    if (!model) throw new Error(`No ${vendor.product} model is available through ${getHostedProvider(route.provider)?.label || route.provider}.`);
+    this.saveWorkspaceAiSettings({ providerName: route.provider, model, privacy: this.ai.service.privacyMode });
+    return { provider: route.provider, model };
   }
 
   /** Throws on invalid input; the settings screen reports it. */

@@ -101,6 +101,9 @@ export default async function shell(ctx, test) {
     await new Promise(r => mock.listen(0, '127.0.0.1', r));
     try {
       await openSettings('security');
+      // Keys and the provider list sit under "Advanced"; the vendor cards come first.
+      const vendors = await p.$$eval('#aiVendors [data-vendor]', els => els.map(e => e.dataset.vendor));
+      await p.evaluate(() => { const d = document.querySelector('#aiAdvanced'); if (d && !d.open) d.querySelector('summary').click(); });
       const providers = await p.$$eval('#providerStatusList > [data-ai-provider]', els => els.length);
       await p.selectOption('#aiKeyProvider', 'openai_compatible');
       await p.waitForSelector('#aiKeyBaseUrl');
@@ -122,7 +125,7 @@ export default async function shell(ctx, test) {
       await wait(200);
       const saved = await app(a => a.ai.service.privacyMode);
       await app((a, b) => a.ai.service.setPrivacyMode(b || 'allow_hosted'), before);
-      const ok = providers >= 6 && /Saved and tested, 1 model/i.test(result) && /quote|Bearer|space/i.test(result)
+      const ok = providers >= 6 && vendors.includes('anthropic') && vendors.includes('cursor') && /Saved and tested, 1 model/i.test(result) && /quote|Bearer|space/i.test(result)
         && /sk-moc…abcd/.test(chip) && sentKey === 'Bearer sk-mock-1234567890abcd' && !leaked
         && !/sk-moc/.test(after) && saved === 'redact_text';
       return { ok, note: `${providers} providers · "${result.replace(/\s+/g, ' ').slice(0, 70)}" · chip "${chip.trim()}" → "${after.trim()}" · upstream got ${sentKey}` };
@@ -130,6 +133,23 @@ export default async function shell(ctx, test) {
       mock.close();
     }
   }, { fixture: false });
+
+  await test('settings › AI: vendor cards offer each vendor\'s real sign-in; Cursor is shown as not available', async () => {
+    await openSettings('security');
+    await p.waitForSelector('#aiVendors [data-vendor="anthropic"]');
+    const cards = await p.$$eval('#aiVendors [data-vendor]', els => Object.fromEntries(els.map(e => [e.dataset.vendor, {
+      text: e.textContent.replace(/\s+/g, ' '),
+      signIns: [...e.querySelectorAll('[data-vendor-signin]')].map(b => ({ via: b.dataset.vendorSignin.split(':')[1], href: b.getAttribute('href'), disabled: b.disabled === true }))
+    }])));
+    const google = cards.google.signIns.find(s => s.via === 'google');
+    const claude = cards.anthropic.signIns.map(s => s.via);
+    const ok = Object.keys(cards).length >= 8
+      && /Not available/.test(cards.cursor.text) && cards.cursor.signIns.length === 0
+      && claude.length === 1 && claude[0] === 'openrouter' && /no sign-in for other apps/i.test(cards.anthropic.text)
+      && cards.openai.signIns.map(s => s.via).join() === 'github,openrouter'
+      && Boolean(google) && (google.href === '/api/auth/link/google/start' || google.disabled);
+    return { ok, note: `${Object.keys(cards).join(', ')} · Google: ${google?.href || 'not set up'}` };
+  });
 
   await test('settings › AI: token & cost calculator opens with the providers', async () => {
     await openSettings('security');

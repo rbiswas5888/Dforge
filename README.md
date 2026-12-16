@@ -119,11 +119,20 @@ snapshot falls back to the page's HTML alone, and its scripts do not run.
 ## 🤖 Connecting AI
 
 Every AI request goes through the server (`/api/ai/*` and `/api/llm/*`). Keys
-never reach the browser. People connect in **Settings › Security & AI**, in one of
-three ways that need no key to copy, or by pasting a key:
+never reach the browser. In **Settings › Security & AI › Choose your AI**, people
+pick a vendor (OpenAI, Anthropic, Google DeepMind, Meta, Mistral, DeepSeek, xAI,
+Cursor). Each card offers the real ways to sign in to that vendor; **Use** then
+switches the AI designer to that vendor's best model on the live list.
+
+OpenAI, Anthropic and Cursor have no "sign in with your account" for other apps
+(ChatGPT and Claude subscriptions cover their own apps only). Their cards say
+so, and offer GitHub Models or OpenRouter instead, or an API key under
+**Advanced**.
 
 | Way | How it works | Server setup |
 | --- | --- | --- |
+| **Sign in with Google** | Gemini, with the person's Google account (OAuth with PKCE; the token is refreshed before it expires and saved encrypted). | `GOOGLE_AI_OAUTH_CLIENT_ID` and `_SECRET` |
+| **Sign in with GitHub** | GitHub Models: GPT, Llama, Mistral, DeepSeek and Grok through the person's GitHub account. | `GITHUB_MODELS_OAUTH_CLIENT_ID` and `_SECRET` (a GitHub App with Models: read) |
 | **OpenRouter** | "Connect OpenRouter" runs OAuth with PKCE; the key it returns is saved encrypted for that person. One account reaches most models. | none |
 | **Ollama** | Free, on the person's computer. Found automatically when `http://localhost:11434` answers within 1.5 s. | `OLLAMA_URL` if it runs elsewhere |
 | **Built-in** | The server's own keys (`ANTHROPIC_API_KEY` and so on), capped at `BUILTIN_DAILY_LIMIT_USD` per person per UTC day (default $1; `0` turns them off). | keys in `.env.local` |

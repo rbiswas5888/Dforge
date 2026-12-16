@@ -504,3 +504,15 @@ textarea.df-insp-input { resize: vertical; line-height: 1.4; }
 .df-fixes { margin: 6px 0 4px 18px; padding: 0; font-size: 12px; }
 .df-calc .df-table td { font-variant-numeric: tabular-nums; }
 .df-calc .df-chip { margin-left: 6px; }
+
+/* Settings › AI: one card per AI vendor. */
+.df-vendor-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
+.df-vendor-card { display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid var(--k-border); border-radius: var(--k-radius); min-width: 0; }
+.df-vendor-card.is-unavailable { border-style: dashed; }
+.df-vendor-head { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
+.df-vendor-head strong { font-weight: 600; }
+.df-vendor-head .df-chip { margin-left: auto; }
+.df-vendor-note { margin: 0; color: var(--k-text-2); font-size: 12px; line-height: 1.4; flex: 1; }
+.df-advanced { border-top: 1px solid var(--k-divider); padding-top: 10px; }
+.df-advanced > summary { cursor: pointer; font-weight: 600; color: var(--k-text-2); padding: 4px 0; }
+.df-advanced[open] > summary { margin-bottom: 8px; }

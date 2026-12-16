@@ -137,7 +137,7 @@ console.log('1. On this computer, with no identity provider, the local user can 
   assert.equal(byId.groq.status, 'builtin', 'a server key shows as Built-in');
   assert.equal(byId.ollama.status, 'running', 'Ollama answered /api/tags');
   assert.equal(byId.ollama.models, 2);
-  assert.deepEqual(s.data.providers.slice(0, 6).map(p => p.id), ['anthropic', 'openai', 'gemini', 'openrouter', 'ollama', 'openai_compatible']);
+  assert.deepEqual(s.data.providers.slice(0, 7).map(p => p.id), ['anthropic', 'openai', 'gemini', 'github', 'openrouter', 'ollama', 'openai_compatible']);
 }
 
 console.log('2. A bad key gets a clear 401 and is not saved...');

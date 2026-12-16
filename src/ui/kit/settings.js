@@ -9,6 +9,7 @@ import { openMenu } from './overlays.js';
 import { getThemeEngine } from '../../theme/engine.js';
 import { PRESETS, BRAND_ROLES, STATUS_ROLES, brandFromPrimary, getPreset } from '../../theme/palettes.js';
 import { auditContrast } from '../../theme/tokens.js';
+import { AI_VENDORS, SIGN_IN_LABELS, vendorRoutes, directRoute } from '../../ai/provider_catalog.js';
 
 export const SETTINGS_STATUS = 'settings';
 const TAB_KEY = 'settings.tab';
@@ -296,8 +297,59 @@ function aiChip(p) {
   return h('span', { 'data-ai-status': p.status }, chip(aiStatusText(p), kind, iconName));
 }
 
+const READY = new Set(['connected', 'builtin', 'running']);
+
+/**
+ * One card per AI vendor (OpenAI, Anthropic, Google, Meta, …): how to sign in
+ * to it here, and "Use" once a way is connected. See AI_VENDORS.
+ */
+function vendorCards({ conn, state, signedIn, controller, busyBtn }) {
+  const byId = Object.fromEntries((conn?.providers || []).map(p => [p.id, p]));
+  const signIns = conn?.signIns || {};
+  const ready = route => READY.has(byId[route.provider]?.status);
+  const viaLabel = { google: 'Google', github: 'GitHub', openrouter: 'OpenRouter', ollama: 'Ollama', key: 'your API key' };
+  const signInButton = (vendor, route) => {
+    const label = SIGN_IN_LABELS[route.via];
+    const attrs = { 'data-vendor-signin': `${vendor.id}:${route.via}` };
+    if (route.via === 'ollama') {
+      return h('a', { ...attrs, class: 'df-btn df-btn-sm', href: 'https://ollama.com/download', target: '_blank', rel: 'noopener noreferrer' }, h('span', {}, 'Install Ollama'));
+    }
+    if (!signedIn) return button(label, { size: 'sm', disabled: true, title: 'Sign in to DesignForge first (Account, above).', ...attrs });
+    if (route.via === 'openrouter') return h('a', { ...attrs, class: 'df-btn df-btn-sm', href: controller.connectOpenRouterUrl() }, h('span', {}, label));
+    const link = signIns[route.via];
+    if (!link?.configured) {
+      return button(`${label} (not set up)`, { size: 'sm', disabled: true, ...attrs,
+        title: `This server has no ${viaLabel[route.via]} sign-in yet. Its administrator registers an OAuth app and adds it to .env.local (see the README).` });
+    }
+    return h('a', { ...attrs, class: 'df-btn df-btn-sm', href: link.startUrl }, h('span', {}, label));
+  };
+  const cards = AI_VENDORS.map(vendor => {
+    const routes = vendorRoutes(vendor);
+    // The vendor's own API, unless a sign-in already uses it (Google sign-in is Gemini's own API).
+    const direct = routes.some(r => r.provider === vendor.direct) ? null : directRoute(vendor);
+    const usable = [...(direct && ready(direct) ? [direct] : []), ...routes.filter(ready)];
+    const inUse = usable.find(r => state.activeProvider === r.provider && new RegExp(r.match, 'i').test(state.providers.find(p => p.id === r.provider)?.model || ''));
+    const pending = routes.filter(r => !ready(r));
+    return h('div', { class: ['df-vendor-card', routes.length || direct ? '' : 'is-unavailable'], 'data-vendor': vendor.id },
+      h('div', { class: 'df-vendor-head' },
+        h('strong', {}, vendor.label), h('small', { class: 'df-muted' }, vendor.product),
+        inUse ? chip('In use', 'success', 'CircleCheck')
+          : usable.length ? chip(`Ready · ${viaLabel[usable[0].via]}`, 'success', 'CircleCheck')
+            : !routes.length ? chip('Not available', 'default', 'Circle') : null),
+      h('p', { class: 'df-vendor-note' }, vendor.note),
+      h('div', { class: 'df-row df-wrap' },
+        usable.length ? busyBtn(inUse ? `Using ${vendor.product}` : `Use ${vendor.product}`, { size: 'sm', variant: 'primary', 'data-vendor-use': vendor.id }, async () => {
+          const r = await controller.useVendor(vendor, usable[0]);
+          setStatus(SETTINGS_STATUS, `The AI designer now uses ${r.model} (${viaLabel[usable[0].via]}).`, 'success');
+        }) : null,
+        pending.map(route => signInButton(vendor, route))));
+  });
+  return h('div', { class: 'df-vendor-grid', id: 'aiVendors' }, cards);
+}
+
 function securityTab(host, controller) {
   const keyForm = { provider: '', key: '', baseUrl: '' };
+  let advancedOpen = false;
   let keyResult = null;            // last save answer: { message, fixes, error, detected, ... }
   let models = null;               // live models for the model picker
   let modelForm = null;
@@ -332,7 +384,10 @@ function securityTab(host, controller) {
           h('div', { class: 'df-alert df-alert-info' }, auth?.message || 'Sign in to use AI.'),
           auth?.loginUrl ? h('a', { class: 'df-btn df-btn-primary', id: 'btnAiSignIn', href: controller.signInUrl() }, icon('LogIn'), h('span', {}, 'Sign in')) : null);
 
-    // -- three ways to connect without pasting a key
+    // -- the vendors, and how to sign in to each
+    const vendors = vendorCards({ conn, state, signedIn, controller, busyBtn });
+
+    // -- two ways that need no account: built-in AI and Ollama
     const builtinOn = providers.some(p => p.status === 'builtin');
     const limit = conn?.builtin?.limitUSD ?? 0;
     const spent = conn?.builtin?.spentTodayUSD ?? 0;
@@ -343,9 +398,9 @@ function securityTab(host, controller) {
         twoLine('Built-in AI', builtinOn ? `Ready to use with no setup: $${spent.toFixed(2)} of $${limit.toFixed(2)} used today. Connect your own account for more.` : 'This server does not offer built-in AI. Use one of the options below.'),
         chip(builtinOn ? 'On' : 'Off', builtinOn ? 'success' : 'default', builtinOn ? 'CircleCheck' : 'Circle')),
       h('div', { class: 'df-list-row', 'data-ai-way': 'openrouter' },
-        twoLine('Connect with OpenRouter', 'One click: sign in to OpenRouter and approve. Gives you hundreds of models from every major vendor; no key to copy.'),
+        twoLine('OpenRouter (every vendor)', 'Sign in to OpenRouter and approve: hundreds of models, Claude, GPT and Gemini included, with no key to copy.'),
         or?.status === 'connected' ? aiChip(or)
-          : signedIn ? h('a', { class: 'df-btn df-btn-primary', id: 'btnConnectOpenRouter', href: controller.connectOpenRouterUrl() }, h('span', {}, 'Connect with OpenRouter'))
+          : signedIn ? h('a', { class: 'df-btn df-btn-primary', id: 'btnConnectOpenRouter', href: controller.connectOpenRouterUrl() }, h('span', {}, 'Sign in with OpenRouter'))
             : chip('Sign in first', 'default', 'Circle')),
       h('div', { class: 'df-list-row', 'data-ai-way': 'ollama' },
         twoLine('Ollama (free, on your computer)', ollama?.status === 'running'
@@ -411,12 +466,17 @@ function securityTab(host, controller) {
         button('Save AI settings', { variant: 'primary', 'data-workspace-action': 'save-ai', onClick: () => attempt(() => controller.saveAi(modelForm), 'AI provider settings saved.') }),
         button('Token & cost calculator', { id: 'btnOpenTokenCalculator', iconName: 'Calculator', onClick: () => controller.openTokenCalculator() })));
 
+    const advanced = h('details', { id: 'aiAdvanced', class: 'df-advanced', ...(advancedOpen ? { open: '' } : {}), onToggle: (e) => { advancedOpen = e.currentTarget.open; } },
+      h('summary', {}, 'Advanced: API keys and every provider'),
+      section('Providers', 'What each provider is connected with. Keys never reach the browser: only the first and last characters are shown.', list),
+      section('Paste an API key', 'Already have a key? It is cleaned up, checked against the provider and saved only if it works.', pasteForm));
+
     const tokenCount = controller.getTokenCount();
     replaceChildren(host,
       section('Account', 'AI keys and the built-in allowance belong to your account.', account),
-      section('Connect AI', 'Three ways that need no key to copy.', ways),
-      section('Providers', 'What each provider is connected with. Keys never reach the browser: only the first and last characters are shown.', list),
-      section('Paste an API key', 'Already have a key? It is cleaned up, checked against the provider and saved only if it works.', pasteForm),
+      section('Choose your AI', 'Pick a vendor and sign in the way it allows. No API key needed.', vendors),
+      section('More ways to connect', 'Built-in AI, every vendor through OpenRouter, or free models on this computer.', ways),
+      advanced,
       section('AI provider and model', "The AI designer uses this provider and model to generate wireframes with your project's design system.", modelSection),
       section('AI design tokens', `${tokenCount} design token${tokenCount === 1 ? '' : 's'} ${tokenCount === 1 ? 'is' : 'are'} available through this project's design system and can guide the AI assistant.`,
         h('div', { class: 'df-row' },
